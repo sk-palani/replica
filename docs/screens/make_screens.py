@@ -162,6 +162,13 @@ def checkbox(x, y, checked, size=20):
     return R(x + 1, y + 1, size - 2, size - 2, 5, fill=C['check_bg'], stroke=C['check_border'], sw=2)
 
 
+def check_on_photo(x, y, checked, size=22):
+    """Checkbox over a photo. A dark chip keeps the box visible on light and dark images."""
+    pad = 4
+    return (R(x - pad, y - pad, size + pad * 2, size + pad * 2, 8, fill='#000000', opacity=0.45)
+            + checkbox(x, y, checked, size))
+
+
 def pill(x, y, w, h, label, style='neutral', ic=None, size=14.5, r=None):
     fills = {'neutral': (C['btn'], C['fg']), 'suggested': (C['accent'], '#ffffff'),
              'destructive': (C['red'], '#ffffff'), 'flat': ('none', C['fg'])}
@@ -360,7 +367,7 @@ def doc(title, desc, body):
 <!--
   {desc}
   GNOME / libadwaita-style mockup. All text is live text; groups have readable ids.
-  Colours follow libadwaita named colours (light style): accent {C['accent']} (system accent;
+  Colours follow libadwaita named colours ({'dark style' if DARK else 'light style'}): accent {C['accent']} (system accent;
   default blue), success {C['success']}, warning {C['warning']}, destructive {C['red']},
   window {C['window']}, sidebar {C['sidebar']}, text {C['fg']}. Palette colours appear only in illustrations.
   Font: Adwaita Sans (falls back to Inter / Cantarell).
@@ -374,6 +381,7 @@ def doc(title, desc, body):
   <filter id="float-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="12" flood-color="#000000" flood-opacity="0.22"/></filter>
   <filter id="lowq" x="0" y="0" width="100%" height="100%"><feGaussianBlur stdDeviation="1.1"/><feColorMatrix type="saturate" values="0.7"/></filter>
   <filter id="lowq2" x="0" y="0" width="100%" height="100%"><feGaussianBlur stdDeviation="1.8"/><feColorMatrix type="saturate" values="0.5"/></filter>
+  <filter id="lowq3" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/><feColorMatrix type="saturate" values="0.25"/></filter>
 </defs>
 <rect id="backdrop" width="{cw}" height="{ch}" fill="{C['backdrop']}"/>
 <g id="window" transform="translate({PAD},{PAD})">
@@ -409,22 +417,25 @@ def welcome_body():
     b.append(G('status-text',
                T(600, 372, 'Find Duplicate Files', 28, 800, anchor='middle'),
                T(600, 408, 'Add the folders you want to check. Identical files and similar photos', 15, 400, C['dim'], anchor='middle'),
-               T(600, 430, 'are grouped for review — nothing is removed without your confirmation.', 15, 400, C['dim'], anchor='middle')))
+               T(600, 430, 'are grouped so you can choose. Removed files go to the Trash, and you can put them back.', 15, 400, C['dim'], anchor='middle')))
     b.append(G('add-folders-button', pill(495, 464, 210, 46, 'Add Folders…', 'suggested', 'folder', 15)))
     b.append(T(600, 540, 'or drop folders anywhere in this window', 13, 400, C['faint'], anchor='middle'))
     # recent scans
-    X0, CW = 330, 540
-    rs = [T(X0, 612, 'Recent Scans', 15, 700), card(X0, 626, CW, 136)]
-    rows = [('Pictures, Downloads, Phone Backup', 'Similar images · 3 days ago · 2.1 GB freed'),
-            ('Projects, Desktop', 'Identical files · last week · 640 MB freed')]
+    X0, CW = 300, 600
+    rs = [T(X0, 588, 'Recent Scans', 15, 700),
+          T(X0, 610, 'Open a past scan. Restore puts files back from the Trash.', 13, 400, C['dim']),
+          card(X0, 626, CW, 136)]
+    rows = [('Pictures, Downloads, Phone Backup', 'Similar images · 3 days ago · 2.1 GB in the Trash'),
+            ('Projects, Desktop', 'Identical files · last week · 640 MB in the Trash')]
     for i, (t, s) in enumerate(rows):
         ry = 626 + i * 68
         if i:
             rs.append(sep(X0, X0 + CW, ry))
-        rs.append(icon('history', X0 + 22, ry + 26, 16, C['dim'], 1.7))
-        rs.append(T(X0 + 62, ry + 30, t, 15))
-        rs.append(T(X0 + 62, ry + 50, s, 13, 400, C['dim']))
-        rs.append(icon('chev_right', X0 + CW - 30, ry + 27, 14, C['dim'], 1.8))
+        rs.append(icon('history', X0 + 18, ry + 26, 16, C['dim'], 1.7))
+        rs.append(T(X0 + 48, ry + 28, t, 15))
+        rs.append(T(X0 + 48, ry + 48, s, 13, 400, C['dim']))
+        rs.append(pill(X0 + CW - 128, ry + 16, 84, 32, 'Restore', 'neutral', None, 13, 8))
+        rs.append(icon('chev_right', X0 + CW - 26, ry + 26, 14, C['dim'], 1.8))
     b.append(G('recent-scans', *rs))
     return b
 
@@ -463,7 +474,7 @@ def setup():
     b.append(G('folders-group', *f))
     # --- excludes
     e = [T(X0, 336, 'Exclude', 15, 700),
-         T(X0, 356, 'Matching folders are skipped entirely. Use * for any name and ** for any depth.', 13, 400, C['dim']),
+         T(X0, 356, 'Matching files and folders are skipped. Use * for any name and ** for any depth.', 13, 400, C['dim']),
          card(X0, 370, CW, 200)]
     pats = [('**/node_modules', 'Matches 14 folders'), ('**/.git', 'Matches 37 folders'), ('*.tmp', 'Matches 203 files')]
     for i, (p, hint) in enumerate(pats):
@@ -501,11 +512,11 @@ def setup():
         m.append(T(cxm - wl / 2 + 24, 697, lab, 14.5, 600, col))
     m.append(sep(X0, X0 + CW, 724))
     m.append(T(X0 + 18, 752, 'Similarity', 15))
-    m.append(T(X0 + CW - 18, 752, 'Very similar', 15, 700, C['accent_fg'], anchor='end'))
+    m.append(T(X0 + CW - 18, 752, 'Only for Similar Images', 13, 400, C['dim'], anchor='end'))
     m.append(slider(X0 + 24, X0 + CW - 24, 774, 1 / 3, ['Nearly identical', 'Very similar', 'Similar', 'Loosely similar']))
     m.append(sep(X0, X0 + CW, 816))
     m.append(T(X0 + 18, 838, 'Advanced Options', 15))
-    m.append(T(X0 + 18, 857, 'Min. size 1 KB · Hidden files off · Symlinks not followed', 13, 400, C['dim']))
+    m.append(T(X0 + 18, 857, 'This scan, from Preferences · 1 KB min · Hidden off · One disk · No symlinks', 13, 400, C['dim']))
     m.append(icon('chev_down', X0 + CW - 34, 836, 14, C['dim'], 1.8))
     b.append(G('find-group', *m))
     save('2-scan-setup.svg', 'Replica — Scan Setup', 'Screen 2: Scan setup (folders, excludes, mode, threshold)', '\n'.join(b))
@@ -516,7 +527,9 @@ def setup():
 # =====================================================================
 def scanning_body():
     b = [R(0, 0, W, H, fill=C['window'])]
-    b.append(header(0, W, 'Scanning…', left=[('text', 'Cancel')], right=[('icon', 'menu')], close=True))
+    # Results goes back to the review page and leaves the scan running. Cancel is what stops it.
+    b.append(header(0, W, 'Scanning…', left=[('icon', 'back'), ('text', 'Results')],
+                    right=[('text', 'Pause'), ('text', 'Cancel')], close=True))
     X0, CW = 320, 560
     circ = 2 * 3.14159 * 52
     ring = [f'<circle cx="600" cy="160" r="52" fill="none" stroke="{C["track2"]}" stroke-width="9"/>',
@@ -558,12 +571,14 @@ def scanning_body():
     b.append(G('live-stats', *tl))
     note = 'Feel free to switch apps — you’ll get a notification when the scan finishes.'
     nw = tw(note, 13.5) + 24
+    b.append(G('review-results', pill(475, 708, 250, 40, 'Review results so far', 'suggested')))
     b.append(G('footer-notes',
-               icon('bell', 600 - nw / 2, 726, 16, C['dim'], 1.6),
-               T(600 - nw / 2 + 24, 739, note, 13.5, 400, C['dim']),
-               f'<text x="600" y="772" font-family="{FONT}" fill="{C["fg"]}" font-size="13.5" text-anchor="middle">'
-               f'<tspan fill="{C["dim"]}">3 files couldn’t be read · </tspan>'
-               f'<tspan fill="{C["accent_fg"]}" font-weight="700">Details</tspan></text>'))
+               icon('bell', 600 - nw / 2, 768, 16, C['dim'], 1.6),
+               T(600 - nw / 2 + 24, 781, note, 13.5, 400, C['dim']),
+               icon('warning', 468, 800, 15, C['warning'], 1.6),
+               f'<text x="490" y="812" font-family="{FONT}" font-size="13.5">'
+               f'<tspan fill="{C["warning"]}">3 files couldn’t be read · </tspan>'
+               f'<tspan fill="{C["warning"]}" font-weight="700">Details</tspan></text>'))
     return b
 
 
@@ -574,29 +589,46 @@ def scanning():
 # =====================================================================
 # Sidebar used by results screens
 # =====================================================================
-def sidebar(big, after, line2, rows, sel, sort_label='Largest savings first'):
+def sidebar(big, after, line2, rows, sel, sort_label='Largest savings first', warn=None):
     s = [R(0, 0, SW, H, fill=C['sidebar'])]
-    s.append(header(0, SW, 'Results', left=[('icon', 'back')], right=[('icon', 'search')],
+    # One search field below. A second search button in the header is not used.
+    s.append(header(0, SW, 'Results', left=[('icon', 'back')], right=[],
                     bg=C['sidebar'], line=False, ident='sidebar-header'))
-    s.append(card(12, 59, 336, 92))
-    s.append(f'<text x="28" y="100" font-family="{FONT}"><tspan font-size="28" font-weight="800" fill="{C["fg"]}">{esc(big)}</tspan>'
+    s.append(card(12, 59, 336, 108 if warn else 92))
+    s.append(f'<text x="28" y="96" font-family="{FONT}"><tspan font-size="26" font-weight="800" fill="{C["fg"]}">{esc(big)}</tspan>'
              f'<tspan font-size="15" fill="{C["fg"]}" dx="8">{esc(after)}</tspan></text>')
-    s.append(T(28, 128, line2, 13, 400, C['dim']))
-    s.append(R(12, 163, 336, 36, 8, fill=C['entry']))
-    s.append(icon('search', 24, 173, 16, C['dim']))
-    s.append(T(50, 186, 'Search files', 14.5, 400, C['faint']))
-    s.append(icon('sort', 18, 212, 14, C['dim'], 1.6))
-    s.append(T(38, 224, sort_label, 12.5, 600, C['dim']))
-    s.append(icon('chev_down', 38 + tw(sort_label, 12.5, 600) + 4, 214, 11, C['dim'], 2))
-    y = 236
-    for i, (name, kind, sub, size, nsel) in enumerate(rows):
+    if warn:
+        s.append(T(28, 120, line2, 13, 400, C['dim']))
+        s.append(icon('warning', 28, 130, 13, C['warning'], 1.6))
+        s.append(T(46, 142, warn, 12.5, 700, C['warning']))
+    else:
+        s.append(T(28, 128, line2, 13, 400, C['dim']))
+    shift = 20 if warn else 0
+    s.append(R(12, 163 + shift, 336, 36, 8, fill=C['entry']))
+    s.append(icon('search', 24, 173 + shift, 16, C['dim']))
+    s.append(T(50, 186 + shift, 'Search files', 14.5, 400, C['faint']))
+    s.append(icon('sort', 18, 212 + shift, 14, C['dim'], 1.6))
+    s.append(T(38, 224 + shift, sort_label, 12.5, 600, C['dim']))
+    s.append(icon('chev_down', 38 + tw(sort_label, 12.5, 600) + 4, 214 + shift, 11, C['dim'], 2))
+    y = 236 + shift
+    for i, row in enumerate(rows):
+        name, kind, sub, size, nsel = row[:5]
+        flag = row[5] if len(row) > 5 else None
         if i == sel:
             s.append(R(6, y + 2, SW - 12, 56, 8, fill=C['select']))
         s.append(thumb(kind, 16, y + 10, 40, f'sb{i}'))
         s.append(T(68, y + 27, name, 14.5, 600 if i == sel else 400))
         s.append(T(68, y + 46, sub, 12.5, 400, C['dim']))
         s.append(T(SW - 16, y + 27, size, 13.5, 700, anchor='end'))
-        if nsel:
+        if flag == 'review':
+            label = 'Needs review'
+            s.append(icon('warning', SW - 16 - tw(label, 12, 600) - 18, y + 34, 13, C['warning'], 1.6))
+            s.append(T(SW - 16, y + 46, label, 12, 600, C['warning'], anchor='end'))
+        elif flag == 'scanning':
+            label = 'Still scanning'
+            s.append(icon('warning', SW - 16 - tw(label, 12, 600) - 18, y + 34, 13, C['warning'], 1.6))
+            s.append(T(SW - 16, y + 46, label, 12, 600, C['warning'], anchor='end'))
+        elif nsel:
             s.append(T(SW - 16, y + 46, f'{nsel} selected', 12, 600, C['accent_fg'], anchor='end'))
         y += 60
     s.append(L(SW - .5, 0, SW - .5, H, C['divider']))
@@ -606,7 +638,8 @@ def sidebar(big, after, line2, rows, sel, sort_label='Largest savings first'):
 # =====================================================================
 # 4. Results — identical files
 # =====================================================================
-def results_body(sb=None, subtitle='Group 5 of 412', bar=('23 files selected', '3.4 GB will be freed')):
+def results_body(sb=None, subtitle='Group 5 of 412', bar=('23 files selected', '3.4 GB will be freed'),
+                 hardlink='unavailable', show_bar=True, scanning_note=False, same_disk=False):
     b = [R(0, 0, W, H, fill=C['window'])]
     rows = [('ubuntu-24.04-desktop.iso', 'iso', '2 copies · 5.7 GB each', '5.7 GB', 1),
             ('Wedding_Highlights.mp4', 'video', '2 copies · 1.4 GB each', '1.4 GB', 1),
@@ -614,11 +647,12 @@ def results_body(sb=None, subtitle='Group 5 of 412', bar=('23 files selected', '
             ('Lecture_Week3.mkv', 'video', '2 copies · 512 MB each', '512 MB', 1),
             ('IMG_2041.jpg', 'photo:sunset', '3 copies · 16 MB each', '32 MB', 2),
             ('Thesis_Draft.pdf', 'pdf', '4 copies · 8.1 MB each', '24.3 MB', 3),
-            ('Album_Mix_2024.mp3', 'audio', '3 copies · 9.6 MB each', '19.2 MB', 0),
+            ('Album_Mix_2024.mp3', 'audio', '3 copies · 9.6 MB each', '19.2 MB', 0, 'review'),
             ('DSC_0457.jpg', 'photo:mountain', '2 copies · 14 MB each', '14 MB', 0),
             ('Brochure_Print.pdf', 'pdf', '2 copies · 6.2 MB each', '6.2 MB', 0),
             ('Screen Recording.webm', 'video', '2 copies · 5.9 MB each', '5.9 MB', 0)]
-    b.append(sb or sidebar('4.8 GB', 'can be freed', '1,206 duplicates in 412 groups', rows, 4))
+    b.append(sb or sidebar('4.8 GB', 'can be freed', '1,206 duplicates in 412 groups', rows, 4,
+                           warn='3 need review'))
     b.append(header(SW, W, 'IMG_2041.jpg', subtitle,
                     right=[('dropdown', 'Smart Select', 'wand'), ('icon', 'menu')], close=True, ident='content-header'))
     X0, CW = SW + 32, W - SW - 64
@@ -632,9 +666,14 @@ def results_body(sb=None, subtitle='Group 5 of 412', bar=('23 files selected', '
     cp = [T(X0, 250, 'Copies', 15, 700),
           T(X0 + CW, 250, 'Tick the copies you want to remove', 13, 400, C['dim'], anchor='end'),
           card(X0, 264, CW, 216)]
-    copies = [(True, False, '~/Pictures/2024/Goa Trip/', 'IMG_2041.jpg', 'Modified 14 Nov 2024, 18:12 · Oldest copy'),
+    # The Pictures copy and the USB copy share a timestamp, so the date is not the reason.
+    third = (False, True, '~/Desktop/', 'IMG_2041.jpg', 'Modified 14 Nov 2024, 18:12 · Same date as the kept copy')
+    if not same_disk:
+        third = (False, True, '/media/usb/PhoneBackup/DCIM/Camera/', 'IMG_2041.jpg',
+                 'Modified 14 Nov 2024, 18:12 · Same date as the kept copy')
+    copies = [(True, False, '~/Pictures/2024/Goa Trip/', 'IMG_2041.jpg', 'Modified 14 Nov 2024, 18:12'),
               (False, True, '~/Downloads/', 'IMG_2041.jpg', 'Modified 2 Jan 2025, 09:40 · Newest copy'),
-              (False, True, '/media/usb/PhoneBackup/DCIM/Camera/', 'IMG_2041.jpg', 'Modified 14 Nov 2024, 18:12 · External drive')]
+              third]
     for i, (prot, chk, d, n, sub) in enumerate(copies):
         ry = 264 + i * 72
         if i:
@@ -648,27 +687,35 @@ def results_body(sb=None, subtitle='Group 5 of 412', bar=('23 files selected', '
                   f'<tspan fill="{C["dim"]}">{esc(d)}</tspan><tspan fill="{C["fg"]}" font-weight="700">{esc(n)}</tspan></text>')
         cp.append(T(X0 + 58, ry + 52, sub, 13, 400, C['dim']))
         if prot:
-            t1, w1 = tag(X0 + CW - 18, ry + 23, 'Kept', 'check', C['success_tint'], C['success'], anchor_right=True)
-            t2, _ = tag(X0 + CW - 18 - w1 - 8, ry + 23, 'Keep folder', 'lock', C['btn'], C['fg'], anchor_right=True)
-            cp += [t1, t2]
+            kept, _ = tag(X0 + CW - 18, ry + 23, 'Kept: Keep folder', 'lock', C['success_tint'], C['success'],
+                          anchor_right=True)
+            cp.append(kept)
         else:
             cp.append(icon('external', X0 + CW - 36, ry + 28, 16, C['dim'], 1.6))
     b.append(G('copies-list', *cp))
-    b.append(G('safety-note', icon('info', X0, 500, 16, C['dim'], 1.6),
-               T(X0 + 24, 513, 'At least one copy in every group is always kept. Copies in Keep folders can’t be selected.', 13, 400, C['dim'])))
+    notes = [icon('info', X0, 500, 16, C['dim'], 1.6),
+             T(X0 + 24, 513, 'At least one copy in every group is always kept. Copies in Keep folders can’t be selected.', 13, 400, C['dim'])]
+    if scanning_note:
+        notes.append(T(X0, 536, 'This group is finished, so it can go to the Trash. Groups still growing are left alone.', 13, 400, C['dim']))
+    b.append(G('safety-note', *notes))
+    link_sub = ('Not available — selected copies are on different disks' if hardlink == 'unavailable'
+                else 'Frees the space on this disk. Every path keeps working. This can’t be undone.')
     oo = [T(X0, 566, 'Instead of Moving to Trash', 15, 700), card(X0, 580, CW, 128)]
-    opts = [('link', 'Replace Copies with Hard Links', 'Frees the space but every path keeps working'),
-            ('move', 'Move to a Folder…', 'Collect selected copies in one place to review later')]
-    for i, (ic, t, s) in enumerate(opts):
+    opts = [('link', 'Replace Copies with Hard Links', link_sub, hardlink == 'unavailable'),
+            ('move', 'Move to a Folder…', 'Moves the selected copies out of their folders into one place', False)]
+    for i, (ic, t, s, disabled) in enumerate(opts):
         ry = 580 + i * 64
         if i:
             oo.append(sep(X0, X0 + CW, ry))
-        oo.append(icon(ic, X0 + 20, ry + 24, 16, C['fg'], 1.6))
-        oo.append(T(X0 + 52, ry + 28, t, 15))
+        col = C['dim'] if disabled else C['fg']
+        oo.append(icon(ic, X0 + 20, ry + 24, 16, col, 1.6))
+        oo.append(T(X0 + 52, ry + 28, t, 15, 400, col))
         oo.append(T(X0 + 52, ry + 47, s, 13, 400, C['dim']))
-        oo.append(icon('chev_right', X0 + CW - 32, ry + 25, 14, C['dim'], 1.8))
+        if not disabled:
+            oo.append(icon('chev_right', X0 + CW - 32, ry + 25, 14, C['dim'], 1.8))
     b.append(G('alternative-actions', *oo))
-    b.append(bottom_bar(SW, W, *bar))
+    if show_bar:
+        b.append(bottom_bar(SW, W, *bar))
     return b
 
 
@@ -679,106 +726,167 @@ def results():
 # =====================================================================
 # 5. Similar images
 # =====================================================================
-def similar():
-    b = [R(0, 0, W, H, fill=C['window'])]
-    rows = [('Beach_Day_001.jpg', 'photo:beach', '6 photos · 92–98% alike', '18.6 MB', 0),
+def similar_rows():
+    return [('Beach_Day_001.jpg', 'photo:beach', '6 photos · 92–98% alike', '18.6 MB', 0),
             ('DSC_1120.jpg', 'photo:mountain', '5 photos · 90–96% alike', '12.2 MB', 0),
             ('IMG_0877.jpg', 'photo:forest', '3 photos · 94–99% alike', '9.8 MB', 1),
             ('Night_Skyline.jpg', 'photo:city', '4 photos · 89–95% alike', '6.0 MB', 0),
-            ('IMG_3301.jpg', 'photo:sunset', '4 photos · 88–97% alike', '3.4 MB', 2),
+            ('IMG_3301.jpg', 'photo:sunset', '4 photos · 94–97% alike', '3.4 MB', 2),
             ('Diwali_Lamps.jpg', 'photo:gold', '3 photos · 91–93% alike', '2.9 MB', 0),
             ('PXL_20250102.jpg', 'photo:beach', '2 photos · 97% alike', '2.2 MB', 0),
             ('IMG_1450.jpg', 'photo:forest', '2 photos · 95% alike', '1.6 MB', 0),
             ('Screenshot_041.png', 'photo:city', '2 photos · 99% alike', '1.1 MB', 0),
             ('DSC_0099.jpg', 'photo:mountain', '2 photos · 90% alike', '0.8 MB', 0)]
-    b.append(sidebar('1.2 GB', 'can be freed', '312 similar photos in 86 groups', rows, 4))
+
+
+def undo_toast(text='4 photos moved to Trash'):
+    """Toast just above the action bar, with a gap so it does not cover the page."""
+    tww = 340
+    tx = SW + (W - SW) / 2 - tww / 2
+    ty = H - 64 - 16 - 46
+    return G('toast', R(tx, ty, tww, 46, 23, fill=C['toast'], extra=' filter="url(#float-shadow)"'),
+             T(tx + 22, ty + 28, text, 14.5, 400, '#ffffff'),
+             R(tx + tww - 84, ty + 7, 70, 32, 16, fill='#ffffff', opacity=.15),
+             T(tx + tww - 49, ty + 28, 'Undo', 14.5, 700, '#ffffff', anchor='middle'))
+
+
+def similar_body(show_bar=True):
+    b = [R(0, 0, W, H, fill=C['window'])]
+    b.append(sidebar('1.2 GB', 'can be freed', '312 similar photos in 86 groups', similar_rows(), 4))
     b.append(header(SW, W, '4 Similar Photos', 'Group 5 of 86',
-                    right=[('dropdown', 'Smart Select', 'wand'), ('icon', 'menu')], close=True, ident='content-header'))
+                    right=[('text', 'Compare'), ('dropdown', 'Smart Select', 'wand'), ('icon', 'menu')],
+                    close=True, ident='content-header'))
     X0, CW = SW + 32, W - SW - 64
-    tb = [T(X0, 82, 'Similarity', 14.5, 700),
-          slider(X0 + 92, X0 + 352, 77, 1 / 3),
-          T(X0 + 370, 82, 'Very similar', 14.5, 700, C['accent_fg']),
-          T(X0 + CW, 82, 'Groups update instantly', 13, 400, C['faint'], anchor='end'),
-          L(SW, 104.5, W, 104.5, C['line'])]
+    tb = [T(X0, 78, 'Similarity', 14.5, 700),
+          slider(X0 + 92, X0 + 420, 73, 1 / 3),
+          T(X0 + 438, 78, 'Very similar', 14.5, 700, C['accent_fg']),
+          T(X0 + CW, 78, 'Groups update instantly', 13, 400, C['faint'], anchor='end'),
+          L(SW, 108.5, W, 108.5, C['line'])]
     b.append(G('similarity-toolbar', *tb))
-    cards = [('IMG_3301.jpg', '4032 × 3024 · 3.1 MB', 'best', False, None, 0.0),
-             ('IMG_3301 (1).jpg', '1080 × 810 · 240 KB', '97% alike', True, 'lowq', 0.0),
+    b.append(G('safety-note',
+               icon('info', X0, 124, 16, C['dim'], 1.6),
+               T(X0 + 24, 137, 'One photo in each group is always kept. Ticks stay put when the slider moves.', 13, 400, C['dim'])))
+    # Sort stays above the grid. The grid scrolls; this row does not.
+    # The kept photo stays in the first cell so it is not scrolled away.
+    sort_label = 'Best quality first'
+    b.append(G('photo-sort',
+               icon('sort', X0, 156, 14, C['dim'], 1.6),
+               T(X0 + 22, 168, sort_label, 13.5, 600),
+               icon('chev_down', X0 + 22 + tw(sort_label, 13.5, 600) + 6, 158, 12, C['dim'], 2),
+               T(X0 + CW, 168, 'Kept photo stays first', 12.5, 400, C['faint'], anchor='end')))
+    # Every card is inside "Very similar" (94–97%). The keeper has no checkbox.
+    cards = [('IMG_3301.jpg', '4032 × 3024 · 3.1 MB', 'kept', False, None, 0.0),
+             ('IMG_3301 (1).jpg', '1920 × 1440 · 240 KB', '97% alike', True, 'lowq', 0.0),
              ('WhatsApp Image 2025…', '1600 × 1200 · 182 KB', '95% alike', True, 'lowq2', 0.0),
-             ('IMG_3302.jpg', '4032 × 3024 · 3.0 MB', '88% alike', False, None, 0.12)]
+             ('IMG_3302.jpg', '2016 × 1512 · 900 KB', '94% alike', False, None, 0.05)]
     cw = (CW - 48) / 4
     gr = []
     for i, (n, meta, badge, chk, filt, shift) in enumerate(cards):
         cx = X0 + i * (cw + 16)
-        cy = 122
-        gr.append(card(cx, cy, cw, 206, 12, C['accent'] if chk else None, 2.5 if chk else 1))
-        gr.append(photo(cx + 7, cy + 7, cw - 14, 122, 8, 'sunset', f'card{i}', filt, shift))
-        gr.append(checkbox(cx + 16, cy + 16, chk, 22) if chk else
-                  R(cx + 17, cy + 17, 20, 20, 6, fill='#ffffff', stroke='#ffffff', sw=2, opacity=.85))
-        gr.append(T(cx + 12, cy + 152, n, 13.5, 700))
-        gr.append(T(cx + 12, cy + 171, meta, 12.5, 400, C['dim']))
-        if badge == 'best':
-            t, _ = tag(cx + 12, cy + 176, 'Best quality', 'star', C['success_tint'], C['success'], 12)
+        cy = 188
+        kept = badge == 'kept'
+        gr.append(card(cx, cy, cw, 248, 12, C['accent'] if chk else None, 2.5 if chk else 1))
+        gr.append(photo(cx + 8, cy + 8, cw - 16, 148, 8, 'sunset', f'card{i}', filt, shift))
+        if kept:
+            gr.append(R(cx + 14, cy + 14, 30, 30, 8, fill='#000000', opacity=0.45))
+            gr.append(icon('lock', cx + 21, cy + 21, 16, '#ffffff', 1.8))
         else:
-            t, _ = tag(cx + 12, cy + 176, badge, None, C['btn'], C['dim'], 12)
+            gr.append(check_on_photo(cx + 18, cy + 18, chk))
+        gr.append(T(cx + 12, cy + 180, n, 13.5, 700))
+        gr.append(T(cx + 12, cy + 198, meta, 12, 400, C['dim']))
+        if kept:
+            t, _ = tag(cx + 12, cy + 208, 'Kept: best quality', None, C['success_tint'], C['success'], 12)
+        else:
+            t, _ = tag(cx + 12, cy + 208, badge, None, C['btn'], C['dim'], 12)
         gr.append(t)
     b.append(G('photo-grid', *gr))
-    # compare
-    PY, PH = 382, 384
-    cmp_ = [T(X0, 362, 'Compare', 15, 700)]
-    cmp_.append(pill(X0 + CW - 172, 340, 172, 32, 'WhatsApp Image…', 'neutral', None, 13.5, 7))
-    cmp_.append(icon('swap', X0 + CW - 202, 348, 16, C['dim'], 1.6))
-    cmp_.append(pill(X0 + CW - 360, 340, 140, 32, 'IMG_3301.jpg', 'neutral', None, 13.5, 7))
+    if show_bar:
+        b.append(undo_toast())
+        b.append(bottom_bar(SW, W, '2 photos selected', '422 KB will be freed'))
+    return b
+
+
+def similar():
+    save('5-similar-images.svg', 'Replica — Similar Images',
+         'Screen 5: Similar-image group. The grid is the page; Compare opens the compare page. One photo is kept and cannot be selected.',
+         '\n'.join(similar_body()))
+
+
+def compare():
+    """Pushed page: a real 100% crop beside a visibly softer, lower-resolution photo."""
+    b = [R(0, 0, W, H, fill=C['window'])]
+    b.append(sidebar('1.2 GB', 'can be freed', '312 similar photos in 86 groups', similar_rows(), 4))
+    b.append(header(SW, W, 'Compare', 'Back returns to the group',
+                    left=[('icon', 'back'), ('text', 'Group')],
+                    right=[('icon', 'menu')], close=True, ident='content-header'))
+    X0, CW = SW + 16, W - SW - 32
+    # Leave a clear gap above the toast so the captions are not covered.
+    PY, PH = 60, H - 64 - 16 - 46 - 40 - 60
     mid = X0 + CW / 2
-    cmp_.append(f'<defs><clipPath id="cmp-left"><rect x="{X0}" y="{PY}" width="{CW / 2}" height="{PH}"/></clipPath>'
-                f'<clipPath id="cmp-right"><rect x="{mid}" y="{PY}" width="{CW / 2}" height="{PH}"/></clipPath></defs>')
-    cmp_.append(f'<g clip-path="url(#cmp-left)">{photo(X0, PY, CW, PH, 12, "sunset", "cmpA")}</g>')
-    cmp_.append(f'<g clip-path="url(#cmp-right)">{photo(X0, PY, CW, PH, 12, "sunset", "cmpB", "lowq2")}</g>')
-    cmp_.append(L(mid, PY, mid, PY + PH, '#ffffff', 3))
-    cmp_.append(f'<circle cx="{mid}" cy="{PY + PH / 2}" r="19" fill="#ffffff" filter="url(#card-shadow)"/>')
-    cmp_.append(icon('back', mid - 13, PY + PH / 2 - 6, 12, '#2e2e32', 2.2) + icon('chev_right', mid + 1, PY + PH / 2 - 6, 12, '#2e2e32', 2.2))
-    la = 'IMG_3301.jpg · 4032 × 3024'
-    lb = 'WhatsApp Image · 1600 × 1200'
+    b.append(f'<defs><clipPath id="cmp-left"><rect x="{X0}" y="{PY}" width="{CW / 2}" height="{PH}" rx="12"/></clipPath>'
+             f'<clipPath id="cmp-right"><rect x="{mid}" y="{PY}" width="{CW / 2}" height="{PH}" rx="12"/></clipPath></defs>')
+    # Left is a 100% crop (the sun fills the pane). Right is the whole lower-resolution
+    # frame, letterboxed, so the difference is visible even when blur filters are subtle.
+    left = photo(X0 - CW * 0.22, PY - PH * 0.28, CW * 0.95, PH * 1.55, 0, 'sunset', 'cmpA')
+    pane_w = CW / 2
+    pw, ph = pane_w * 0.62, PH * 0.55
+    rx = mid + (pane_w - pw) / 2
+    ry = PY + (PH - ph) / 2 - 10
+    right = photo(rx, ry, pw, ph, 6, 'sunset', 'cmpB', 'lowq3')
+    b.append(G('compare-view',
+               f'<g clip-path="url(#cmp-left)">{left}</g>',
+               f'<g clip-path="url(#cmp-right)">{R(mid, PY, pane_w, PH, fill="#241828")}{right}</g>',
+               L(mid, PY, mid, PY + PH, '#ffffff', 3),
+               f'<circle cx="{mid}" cy="{PY + PH / 2}" r="19" fill="#ffffff" filter="url(#card-shadow)"/>',
+               icon('back', mid - 13, PY + PH / 2 - 6, 12, '#2e2e32', 2.2),
+               icon('chev_right', mid + 1, PY + PH / 2 - 6, 12, '#2e2e32', 2.2)))
+    la, lb = 'IMG_3301.jpg · 100% crop', 'WhatsApp Image · 1600 × 1200 · softer'
     wa, wb = tw(la, 12.5, 600) + 20, tw(lb, 12.5, 600) + 20
-    cmp_.append(R(X0 + 12, PY + PH - 40, wa, 28, 14, fill='#000000', opacity=.55) + T(X0 + 22, PY + PH - 21, la, 12.5, 600, '#ffffff'))
-    cmp_.append(R(X0 + CW - 12 - wb, PY + PH - 40, wb, 28, 14, fill='#000000', opacity=.55) + T(X0 + CW - 22, PY + PH - 21, lb, 12.5, 600, '#ffffff', anchor='end'))
-    cmp_.append(R(X0 + CW - 82, PY + 12, 70, 28, 14, fill='#000000', opacity=.55) + icon('zoom', X0 + CW - 72, PY + 19, 14, '#ffffff', 1.8)
-                + T(X0 + CW - 52, PY + 31, '100%', 12.5, 600, '#ffffff'))
-    b.append(G('compare-view', *cmp_))
-    # toast
-    tx, tww = SW + (W - SW) / 2 - 170, 340
-    b.append(G('toast', R(tx, 778, tww, 46, 23, fill=C['toast'], extra=' filter="url(#float-shadow)"'),
-               T(tx + 22, 806, '4 photos moved to Trash', 14.5, 400, '#ffffff'),
-               R(tx + tww - 84, 785, 70, 32, 16, fill='#ffffff', opacity=.15),
-               T(tx + tww - 49, 806, 'Undo', 14.5, 700, '#ffffff', anchor='middle')))
+    b.append(G('compare-labels',
+               R(X0 + 12, PY + 12, 78, 28, 14, fill='#000000', opacity=.55),
+               icon('zoom', X0 + 22, PY + 19, 14, '#ffffff', 1.8),
+               T(X0 + 42, PY + 31, '100%', 12.5, 700, '#ffffff'),
+               R(X0 + 12, PY + PH - 40, wa, 28, 14, fill='#000000', opacity=.55),
+               T(X0 + 22, PY + PH - 21, la, 12.5, 600, '#ffffff'),
+               R(X0 + CW - 12 - wb, PY + PH - 40, wb, 28, 14, fill='#000000', opacity=.55),
+               T(X0 + CW - 22, PY + PH - 21, lb, 12.5, 600, '#ffffff', anchor='end')))
+    b.append(undo_toast())
     b.append(bottom_bar(SW, W, '2 photos selected', '422 KB will be freed'))
-    save('5-similar-images.svg', 'Replica — Similar Images', 'Screen 5: Similar images with live threshold, compare slider and undo toast', '\n'.join(b))
+    save('5-compare.svg', 'Replica — Compare',
+         'Screen 5 compare page: 100% crop of the kept photo beside a visibly softer lower-resolution photo. Back returns to the group.',
+         '\n'.join(b))
 
 
 # =====================================================================
 # 6. Confirm dialog
 # =====================================================================
 def confirm():
-    b = results_body()
+    # Same disk, so hard links are available. The mixed-disk case is the disabled row on screen 4.
+    b = results_body(show_bar=False, same_disk=True, hardlink='available')
     b.append(R(0, 0, W, H, fill='#000000', opacity=.32))
-    DX, DY, DW, DH = 380, 284, 440, 332
+    DX, DY, DW, DH = 360, 248, 480, 400
     d = [R(DX, DY, DW, DH, 18, fill=C['dialog'], extra=' filter="url(#float-shadow)"'),
-         T(600, DY + 52, 'Replace 23 Copies with Hard Links?', 20, 800, anchor='middle'),
-         T(600, DY + 84, 'Frees 3.4 GB. Every path keeps working, but editing', 15, 400, C['dim'], anchor='middle'),
-         T(600, DY + 105, 'one copy changes all of them. This can’t be undone.', 15, 400, C['dim'], anchor='middle'),
-         R(DX + 24, DY + 128, DW - 48, 104, 12, fill=C['inset'])]
+         T(600, DY + 48, 'Replace 23 Copies with Hard Links?', 20, 800, anchor='middle'),
+         T(600, DY + 80, 'Frees 3.4 GB. Every path keeps working, but editing', 15, 400, C['dim'], anchor='middle'),
+         T(600, DY + 101, 'one copy changes all of them. This can’t be undone.', 15, 400, C['dim'], anchor='middle'),
+         R(DX + 24, DY + 122, DW - 48, 104, 12, fill=C['inset'])]
     lines = [('folder', 'Downloads', '14 copies · 2.1 GB', C['fg']),
-             ('folder', 'PhoneBackup', '9 copies · 1.3 GB', C['fg']),
+             ('folder', 'Desktop', '9 copies · 1.3 GB', C['fg']),
              ('lock', 'Pictures (Keep folder)', 'left unchanged', C['dim'])]
     for i, (ic, a, bb, col) in enumerate(lines):
-        ly = DY + 146 + i * 28
+        ly = DY + 140 + i * 28
         d.append(icon(ic, DX + 42, ly, 15, col, 1.6))
         d.append(T(DX + 66, ly + 12, a, 14, 600, col))
         d.append(T(DX + DW - 42, ly + 12, bb, 14, 400, C['dim'], anchor='end'))
+    d.append(icon('info', DX + 24, DY + 246, 15, C['dim'], 1.6))
+    d.append(T(DX + 46, DY + 258, 'Files on other disks can’t be hard-linked.', 13.5, 600, C['dim']))
     bw = (DW - 48 - 12) / 2
     d.append(pill(DX + 24, DY + DH - 68, bw, 44, 'Cancel', 'neutral', None, 15, 12))
     d.append(pill(DX + 36 + bw, DY + DH - 68, bw, 44, 'Replace', 'destructive', None, 15, 12))
     b.append(G('alert-dialog', *d))
-    save('6-confirm-dialog.svg', 'Replica — Confirm', 'Screen 6: Confirmation for an action that cannot be undone (hard links). Move to Trash uses Undo instead of a confirmation.', '\n'.join(b))
+    save('6-confirm-dialog.svg', 'Replica — Confirm',
+         'Screen 6: Confirmation when every selected copy is on one disk. Files on other disks cannot be hard-linked. Move to Trash uses Undo instead.',
+         '\n'.join(b))
 
 
 # =====================================================================
@@ -804,10 +912,11 @@ def handle(x, y):
                    for dx in (0, 6) for dy in (0, 6, 12))
 
 
-def smart_select(fname, mode, presets, rules, add_hint, sel_text, free_text, warn, desc):
-    b = results_body()
+def smart_select(fname, mode, presets, rules, add_hint, sel_text, free_text, warn, desc, background):
+    b = background()
     b.append(R(0, 0, W, H, fill='#000000', opacity=.32))
-    DX, DY, DW, DH = 280, 50, 640, 800
+    # Fits inside the window with a margin. The page behind has no action bar, so Trash does not sit under the dialog.
+    DX, DY, DW, DH = 400, 56, 720, 808
     X0, CW = DX + 24, DW - 48
     d = [R(DX, DY, DW, DH, 18, fill=C['dialog_bg'], extra=' filter="url(#float-shadow)"'),
          f'<path d="M{DX} {DY + 47}V{DY + 18}Q{DX} {DY} {DX + 18} {DY}H{DX + DW - 18}Q{DX + DW} {DY} {DX + DW} {DY + 18}V{DY + 47}Z" fill="{C["dialog"]}"/>',
@@ -902,7 +1011,8 @@ def smart_select_images():
          (5, 'Is the oldest', 'By date taken, then date created', 'Oldest')],
         'Format · Sharpness · Drive · Original vs edited…',
         'Selects 228 photos', 'frees 1.1 GB', '2 groups need review — the rules tie there',
-        'Screen 7: Smart Select in Similar Images mode (quality and photo-info rules)')
+        'Screen 7: Smart Select in Similar Images mode, over the similar-photos page',
+        lambda: similar_body(show_bar=False))
 
 
 def smart_select_files():
@@ -916,14 +1026,15 @@ def smart_select_files():
          (6, 'Is the oldest', 'By date created, then date modified', 'Oldest')],
         'Inside a project · Library folder · Shortest name…',
         'Selects 1,192 files', 'frees 4.7 GB', '3 groups need review — the rules tie there',
-        'Screen 8: Smart Select in Identical Files mode (location, name and date rules)')
+        'Screen 8: Smart Select in Identical Files mode, over the identical-files page',
+        lambda: results_body(show_bar=False))
 
 # =====================================================================
 # 9. Working while a scan runs in the background
 # =====================================================================
 def live_sidebar():
     s = [R(0, 0, SW, H, fill=C['sidebar'])]
-    s.append(header(0, SW, 'Results', 'Scan in progress', left=[('icon', 'back')], right=[('icon', 'search')],
+    s.append(header(0, SW, 'Results', 'Scan in progress', left=[('icon', 'back')], right=[],
                     bg=C['sidebar'], line=False, ident='sidebar-header'))
     s.append(card(12, 59, 336, 92))
     s.append(f'<text x="28" y="100" font-family="{FONT}"><tspan font-size="28" font-weight="800" fill="{C["fg"]}">2.9 GB</tspan>'
@@ -934,37 +1045,45 @@ def live_sidebar():
     s.append(T(50, 186, 'Search files', 14.5, 400, C['faint']))
     s.append(icon('sort', 18, 212, 14, C['dim'], 1.6))
     s.append(T(38, 224, 'Largest savings first', 12.5, 600, C['dim']))
-    rows = [('ubuntu-24.04-desktop.iso', 'iso', '2 copies · 5.7 GB each', '5.7 GB', 0, False),
-            ('Wedding_Highlights.mp4', 'video', '2 copies · 1.4 GB each', '1.4 GB', 0, False),
-            ('Project_Backup_Final.zip', 'zip', '3 copies · 380 MB each', '760 MB', 0, True),
-            ('Lecture_Week3.mkv', 'video', '2 copies · 512 MB each', '512 MB', 0, False),
-            ('IMG_2041.jpg', 'photo:sunset', '3 copies · 16 MB each', '32 MB', 2, False),
-            ('Thesis_Draft.pdf', 'pdf', '4 copies · 8.1 MB each', '24.3 MB', 0, True),
-            ('Album_Mix_2024.mp3', 'audio', '3 copies · 9.6 MB each', '19.2 MB', 0, True)]
-    y = 236
-    for i, (name, kind, sub, size, nsel, new) in enumerate(rows):
+    s.append(icon('chev_down', 38 + tw('Largest savings first', 12.5, 600) + 4, 214, 11, C['dim'], 2))
+    # Pill sits in the gap under the sort control, not on top of a filename.
+    lab = 'Show 12 new groups'
+    pw = tw(lab, 13, 600) + 48
+    s.append(G('new-results-pill',
+               R(SW / 2 - pw / 2, 242, pw, 32, 16, fill=C['accent'], extra=' filter="url(#float-shadow)"'),
+               icon('arrow_up', SW / 2 - pw / 2 + 14, 250, 16, '#ffffff', 2),
+               T(SW / 2 - pw / 2 + 36, 263, lab, 13, 700, '#ffffff')))
+    # flag: None, 'new' (already in the list), or 'scanning' (cannot be trashed)
+    rows = [('ubuntu-24.04-desktop.iso', 'iso', '2 copies · 5.7 GB each', '5.7 GB', 0, None),
+            ('Wedding_Highlights.mp4', 'video', '2 copies · 1.4 GB each', '1.4 GB', 0, None),
+            ('Project_Backup_Final.zip', 'zip', '3 copies · 380 MB each', '760 MB', 0, 'new'),
+            ('Lecture_Week3.mkv', 'video', '2 copies', '512 MB', 0, 'scanning'),
+            ('IMG_2041.jpg', 'photo:sunset', '3 copies · 16 MB each', '32 MB', 2, None),
+            ('Thesis_Draft.pdf', 'pdf', '4 copies · 8.1 MB each', '24.3 MB', 0, 'new')]
+    y = 284
+    list_top = y
+    for i, (name, kind, sub, size, nsel, flag) in enumerate(rows):
         if i == 4:
             s.append(R(6, y + 2, SW - 12, 56, 8, fill=C['select']))
         s.append(thumb(kind, 16, y + 10, 40, f'lv{i}'))
-        if new:
+        if flag == 'new':
             s.append(f'<circle cx="56" cy="{y + 12}" r="5" fill="{C["accent"]}" stroke="{C["sidebar"]}" stroke-width="2"/>')
         s.append(T(68, y + 27, name, 14.5, 600 if i == 4 else 400))
         s.append(T(68, y + 46, sub, 12.5, 400, C['dim']))
         s.append(T(SW - 16, y + 27, size, 13.5, 700, anchor='end'))
-        if nsel:
+        if flag == 'scanning':
+            label = 'Still scanning'
+            s.append(icon('warning', SW - 16 - tw(label, 12, 600) - 18, y + 34, 13, C['warning'], 1.6))
+            s.append(T(SW - 16, y + 46, label, 12, 600, C['warning'], anchor='end'))
+        elif nsel:
             s.append(T(SW - 16, y + 46, f'{nsel} selected', 12, 600, C['accent_fg'], anchor='end'))
         y += 60
-    # skeleton row = results still arriving
+    # skeleton row = results still arriving, fully above the progress panel
     sk = [R(16, y + 10, 40, 40, 7, fill=C['skeleton']), R(68, y + 16, 170, 10, 5, fill=C['skeleton']),
           R(68, y + 36, 110, 8, 4, fill=C['skeleton2']), R(SW - 66, y + 16, 50, 10, 5, fill=C['skeleton'])]
     s.append(G('skeleton-row', *sk))
-    # "new groups" pill: new results queue up instead of shuffling the list under the cursor
-    lab = '12 new groups'
-    pw = tw(lab, 13, 600) + 48
-    s.append(G('new-results-pill',
-               R(SW / 2 - pw / 2, 240, pw, 32, 16, fill=C['accent'], extra=' filter="url(#float-shadow)"'),
-               icon('arrow_up', SW / 2 - pw / 2 + 14, 248, 16, '#ffffff', 2),
-               T(SW / 2 - pw / 2 + 36, 261, lab, 13, 700, '#ffffff')))
+    s.append(R(SW - 8, list_top, 3, (y + 52) - list_top, 1.5, fill=C['track']))
+    s.append(R(SW - 8, list_top + 8, 3, 72, 1.5, fill=C['dim']))
     # compact live progress panel
     py = H - 12 - 168
     pp = [card(12, py, 336, 168)]
@@ -993,10 +1112,11 @@ def live_sidebar():
 
 
 def background_scan():
-    b = results_body(sb=live_sidebar(), subtitle='Group 5 · scan still running',
-                     bar=('2 files selected', '32 MB will be freed'))
+    b = results_body(sb=live_sidebar(), subtitle='Group 5 · ready to review',
+                     bar=('2 files selected', '32 MB will be freed'), scanning_note=True)
     save('9-scan-in-background.svg', 'Replica — Reviewing While Scanning',
-         'Screen 9: Results stream in while the scan keeps running; compact live progress panel in the sidebar', '\n'.join(b))
+         'Screen 9: Finished groups can be reviewed while the scan runs. Still-growing groups are marked and left alone. The new-groups pill does not cover a row.',
+         '\n'.join(b))
 
 
 # =====================================================================
@@ -1056,35 +1176,33 @@ def pref_group(X0, CW, y, title, rows, d):
 def preferences():
     b = welcome_body()
     b.append(R(0, 0, W, H, fill='#000000', opacity=.32))
-    DX, DY, DW, DH = 270, 40, 660, 820
+    DX, DY, DW, DH = 300, 140, 600, 640
     X0, CW = DX + 28, DW - 56
     d = dialog_frame(DX, DY, DW, DH, 'Preferences')
-    y = DY + 84
+    y = DY + 76
     y = pref_group(X0, CW, y, 'Scanning', [
         ('Default mode', None, 'combo', 'Identical Files'),
         ('Minimum file size', ('Smaller files are ignored', None), 'spin', '1 KB'),
         ('Include hidden files', ('Names starting with a dot', None), 'switch', False),
         ('Cross into other drives', ('Follow mounted drives inside scanned folders', None), 'switch', False)], d)
-    y = pref_group(X0, CW, y + 34, 'Performance', [
+    y = pref_group(X0, CW, y + 28, 'Performance', [
         ('Disk reading', ('SSD detected — reading files in parallel', None), 'combo', 'Automatic'),
         ('Accurate image matching', ('Slower, but better with edited photos (pHash)', None), 'switch', False),
         ('Saved fingerprints', ('214 MB · 182,440 files — makes rescans fast', None), 'button', 'Clear')], d)
-    y = pref_group(X0, CW, y + 34, 'Smart Photo Sorting', [
-        ('Use local AI', ('Ready · runs on your device, nothing is uploaded', C['success']), 'switch', True),
-        ('Your computer', ('16 GB RAM · 8 cores · GPU via Vulkan', None), 'tag', 'Recommended'),
-        ('AI model', ('CLIP ViT-B/32 · 340 MB · downloaded', None), 'button', 'Remove')], d)
-    d.append(icon('info', X0, y + 16, 14, C['dim'], 1.6))
-    d.append(T(X0 + 22, y + 28, 'Sorts memes, screenshots and documents away from real photos.', 12.5, 400, C['dim']))
+    d.append(icon('info', X0, y + 18, 14, C['dim'], 1.6))
+    d.append(T(X0 + 22, y + 30, 'Defaults for a new scan. Advanced Options can change them for one scan.', 12.5, 400, C['dim']))
     b.append(G('preferences-dialog', *d))
-    save('10-preferences.svg', 'Replica — Preferences', 'Screen 10: Preferences dialog, including the local AI setting', '\n'.join(b))
+    save('10-preferences.svg', 'Replica — Preferences',
+         'Screen 10: Preferences. Defaults for a new scan. Local AI is omitted until that feature exists.',
+         '\n'.join(b))
 
 
 def scan_problems():
     b = scanning_body()
     b.append(R(0, 0, W, H, fill='#000000', opacity=.32))
-    DX, DY, DW, DH = 320, 170, 560, 560
+    DX, DY, DW, DH = 320, 130, 560, 640
     X0, CW = DX + 24, DW - 48
-    d = dialog_frame(DX, DY, DW, DH, 'Scan Problems')
+    d = dialog_frame(DX, DY, DW, DH, 'Left Out')
     y = DY + 82
     d.append(T(X0, y, 'Couldn’t Be Read', 15, 700))
     d.append(T(X0 + CW, y, 'These files were left out of the results', 12.5, 400, C['dim'], anchor='end'))
@@ -1100,13 +1218,16 @@ def scan_problems():
         d.append(f'<text x="{X0 + 48}" y="{ry + 26}" font-family="{FONT}" font-size="13.5"><tspan fill="{C["dim"]}">{esc(dr)}</tspan>'
                  f'<tspan font-weight="700" fill="{C["fg"]}">{esc(n)}</tspan></text>')
         d.append(T(X0 + 48, ry + 45, why, 12.5, 400, C['dim']))
-        d.append(icon('external', X0 + CW - 34, ry + 22, 16, C['dim'], 1.6))
+        if i == 1:
+            d.append(T(X0 + CW - 18, ry + 32, 'Retry', 14, 700, C['accent_fg'], anchor='end'))
+        else:
+            d.append(icon('external', X0 + CW - 34, ry + 22, 16, C['dim'], 1.6))
     y2 = y + 12 + 180 + 36
     d.append(T(X0, y2, 'Skipped on Purpose', 15, 700))
     d.append(card(X0, y2 + 12, CW, 3 * 48))
     skips = [('14 folders matched your exclude patterns', 'View'),
              ('2 symbolic links were not followed', 'View'),
-             ('1,804 files were smaller than 1 KB', None)]
+             ('1,804 files were smaller than 1 KB', 'View')]
     for i, (t, a) in enumerate(skips):
         ry = y2 + 12 + i * 48
         if i:
@@ -1116,12 +1237,13 @@ def scan_problems():
         if a:
             d.append(T(X0 + CW - 18, ry + 29, a, 14, 700, C['accent_fg'], anchor='end'))
     by = DY + DH - 64
-    d.append(pill(X0, by + 14, 150, 36, 'Copy Report', 'neutral', 'copy', 14))
-    d.append(pill(X0 + CW - 120, by + 14, 120, 36, 'Retry All', 'suggested', None, 14))
+    d.append(pill(X0 + CW - 168, by + 14, 168, 36, 'Copy Report', 'suggested', 'copy', 14))
     b.append(G('scan-problems-dialog', *d))
-    save('11-scan-problems.svg', 'Replica — Scan Problems', 'Screen 11: Files that could not be read, and what was skipped on purpose', '\n'.join(b))
+    save('11-scan-problems.svg', 'Replica — Left Out',
+         'Screen 11: Files that could not be read, and what was skipped on purpose. Retry is only offered for the file that changed. Copy Report is the action.',
+         '\n'.join(b))
 
 
 if __name__ == '__main__':
-    welcome(); setup(); scanning(); results(); similar(); confirm(); smart_select_images(); smart_select_files(); background_scan(); preferences(); scan_problems()
+    welcome(); setup(); scanning(); results(); similar(); compare(); confirm(); smart_select_images(); smart_select_files(); background_scan(); preferences(); scan_problems()
     print('\n'.join(sorted(os.listdir(OUT))))

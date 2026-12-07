@@ -1,6 +1,6 @@
 # Developer setup
 
-How to get a machine ready to build Replica. The product and architecture live in [`HANDOFF.md`](HANDOFF.md). Build milestones start at **M0** (scaffold).
+How to get a machine ready to build Replica. Product: [`SPEC.md`](SPEC.md). Structure: [`ARCHITECTURE.md`](ARCHITECTURE.md). Milestones start at **M0**.
 
 ## What you need
 
@@ -137,5 +137,5 @@ for f in dark/*.svg; do rsvg-convert "$f" -o "png/dark/$(basename "${f%.svg}.png
 Scaffold (M0) is not in the tree yet. Until then:
 
 1. Finish this setup checklist
-2. Read [`HANDOFF.md`](HANDOFF.md) sections 2 (safety), 4 (layout), and 12 (milestones)
+2. Read `SPEC.md` §2 (safety) and §8 (milestones), and `ARCHITECTURE.md` §2 (layout)
 3. Start with M0: workspace, Meson, empty `AdwApplicationWindow`, CI for fmt/clippy/tests

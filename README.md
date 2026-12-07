@@ -29,10 +29,11 @@ All designs are in [`docs/screens/`](docs/screens/). They are editable SVGs, wit
 
 ## Documentation
 
-- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): **developer setup** (Rust, GTK, Meson, Flatpak SDK)
-- [`docs/HANDOFF.md`](docs/HANDOFF.md): full product and technical spec, architecture and milestones
-- [`AGENTS.md`](AGENTS.md): rules for AI coding assistants working on this repo
-- [`AI-DISCLOSURE.md`](AI-DISCLOSURE.md): record of AI-assisted work (required for Flathub)
+- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): developer setup (Rust, GTK, Meson, Flatpak SDK)
+- [`docs/SPEC.md`](docs/SPEC.md): product behaviour, safety, screens, milestones
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): crates, engine, events, cache
+- [`AGENTS.md`](AGENTS.md): rules for AI coding assistants
+- [`AI-DISCLOSURE.md`](AI-DISCLOSURE.md): AI-assisted work log (required for Flathub)
 
 ## Building
 
