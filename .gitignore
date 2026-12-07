@@ -1,0 +1,22 @@
+# Build
+/target/
+/_build/
+/_flatpak/
+/.flatpak-builder/
+*.so
+*.a
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+
+# Local env
+.env
+.env.*
+
+# Generated / local
+*.log
+.cache/

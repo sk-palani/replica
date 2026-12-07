@@ -1,0 +1,141 @@
+# Developer setup
+
+How to get a machine ready to build Replica. The product and architecture live in [`HANDOFF.md`](HANDOFF.md). Build milestones start at **M0** (scaffold).
+
+## What you need
+
+| Tool | Why |
+|---|---|
+| Rust stable (`rustc`, `cargo`, `rustfmt`, `clippy`) | Language and workspace checks |
+| Meson + Ninja | Install layout, GResources, translations |
+| GTK 4 + libadwaita (≥ 1.7) development packages | The GNOME UI |
+| `blueprint-compiler` | Compiles `.blp` UI files |
+| `pkg-config`, `gettext`, `desktop-file-utils` | Build and install metadata |
+| Optional: `flatpak-builder`, `appstream-util` | Flatpak builds and metainfo checks |
+| Optional: `libturbojpeg` / `libjpeg-turbo` headers | Faster JPEG decode for similar images |
+
+`replica-core` (the engine) has no GTK dependency. You can develop and test it with only Rust installed.
+
+## 1. Rust
+
+Install [rustup](https://rustup.rs/) if you do not have it, then:
+
+```sh
+rustup default stable
+rustup component add rustfmt clippy
+rustc --version   # expect a recent stable
+cargo --version
+```
+
+## 2. System packages (native / host build)
+
+### Fedora / RHEL
+
+```sh
+sudo dnf install meson ninja-build gcc gcc-c++ clang pkgconf-pkg-config \
+  gtk4-devel libadwaita-devel blueprint-compiler glib2-devel gettext \
+  desktop-file-utils libappstream-glib turbojpeg-devel flatpak-builder
+```
+
+### Debian / Ubuntu
+
+```sh
+sudo apt update
+sudo apt install meson ninja-build build-essential pkg-config clang \
+  libgtk-4-dev libadwaita-1-dev blueprint-compiler libglib2.0-dev gettext \
+  desktop-file-utils appstream-util libturbojpeg0-dev flatpak-builder
+```
+
+On older Ubuntu releases, install `blueprint-compiler` from the distro if available, or from [source](https://gitlab.gnome.org/jwestman/blueprint-compiler).
+
+### Arch
+
+```sh
+sudo pacman -S meson ninja base-devel pkgconf gtk4 libadwaita \
+  blueprint-compiler glib2 gettext desktop-file-utils appstream-glib \
+  libjpeg-turbo flatpak-builder
+```
+
+## 3. Check the environment
+
+From the repository root:
+
+```sh
+./scripts/check-dev-env.sh
+```
+
+The script reports what is installed. It exits non-zero only when Rust is missing (required for any work). GTK/Meson are reported as optional until the UI crates exist.
+
+## 4. Build and test (once M0 exists)
+
+After the Cargo workspace and Meson project are in place:
+
+```sh
+# Engine and CLI (no GTK required for replica-core alone)
+cargo fmt --all
+cargo clippy --workspace -- -D warnings
+cargo test --workspace
+
+# Headless scan (when replica-cli exists)
+cargo run -p replica-cli -- scan ~/some/dir --exclude '**/node_modules'
+
+# GTK app via Meson
+meson setup _build
+meson compile -C _build
+meson test -C _build
+# or: cargo run -p replica-gtk
+```
+
+Do not run destructive actions on real files during development. Use temp trees (`tempfile`).
+
+## 5. Flatpak SDK (optional)
+
+Useful when you do not want GTK packages on the host, or when matching the Flathub runtime.
+
+```sh
+flatpak install -y flathub \
+  org.gnome.Sdk//50 \
+  org.gnome.Platform//50 \
+  org.freedesktop.Sdk.Extension.rust-stable//25.08
+```
+
+The Flatpak **manifest** (`build-aux/*.json`) is written by the maintainer, not by AI tools. When it exists:
+
+```sh
+flatpak-builder --user --install --force-clean _flatpak \
+  build-aux/io.github.sk_palani.Replica.json
+```
+
+## 6. Editor tips
+
+- **rust-analyzer** for the workspace
+- **Blueprint** syntax: [Workbench](https://apps.gnome.org/Workbench/) or the Blueprint VS Code extension
+- Follow [`AGENTS.md`](../AGENTS.md) if an AI assistant is editing the tree
+- Log AI-assisted work in [`AI-DISCLOSURE.md`](../AI-DISCLOSURE.md)
+
+## 7. Regenerating screen mockups
+
+Design SVGs are generated, not hand-edited:
+
+```sh
+cd docs/screens
+python3 make_screens.py          # light
+python3 make_screens.py --dark   # dark → docs/screens/dark/
+```
+
+Optional PNG renders (needs `rsvg-convert` or CairoSVG):
+
+```sh
+mkdir -p png/dark
+# with librsvg:
+for f in *.svg; do rsvg-convert "$f" -o "png/${f%.svg}.png"; done
+for f in dark/*.svg; do rsvg-convert "$f" -o "png/dark/$(basename "${f%.svg}.png")"; done
+```
+
+## Current status
+
+Scaffold (M0) is not in the tree yet. Until then:
+
+1. Finish this setup checklist
+2. Read [`HANDOFF.md`](HANDOFF.md) sections 2 (safety), 4 (layout), and 12 (milestones)
+3. Start with M0: workspace, Meson, empty `AdwApplicationWindow`, CI for fmt/clippy/tests

@@ -29,13 +29,28 @@ All designs are in [`docs/screens/`](docs/screens/). They are editable SVGs, wit
 
 ## Documentation
 
+- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md): **developer setup** (Rust, GTK, Meson, Flatpak SDK)
 - [`docs/HANDOFF.md`](docs/HANDOFF.md): full product and technical spec, architecture and milestones
 - [`AGENTS.md`](AGENTS.md): rules for AI coding assistants working on this repo
 - [`AI-DISCLOSURE.md`](AI-DISCLOSURE.md): record of AI-assisted work (required for Flathub)
 
 ## Building
 
-Not available yet. Build instructions will be added with the first milestone (M0).
+The app scaffold (M0) is not in the tree yet. Set up the toolchain first:
+
+```sh
+# Install packages for your distro — see docs/DEVELOPMENT.md
+rustup default stable
+rustup component add rustfmt clippy
+./scripts/check-dev-env.sh
+```
+
+Once M0 lands:
+
+```sh
+cargo test --workspace
+meson setup _build && meson compile -C _build
+```
 
 ## Licence
 
