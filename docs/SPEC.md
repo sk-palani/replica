@@ -1,9 +1,9 @@
-# Replica — Spec
+# Winnow — Spec
 
 Product behaviour, safety rules, screens and milestones. How the code is built lives in [`ARCHITECTURE.md`](ARCHITECTURE.md). Screen designs: `docs/screens/*.svg`.
 
-> **Name:** Replica · **App ID:** `io.github.sk_palani.Replica` · **Licence:** GPL-3.0-or-later  
-> Repo: https://github.com/sk-palani/replica  
+> **Name:** Winnow · **App ID:** `io.github.sk_palani.Winnow` · **Licence:** GPL-3.0-or-later  
+> Repo: https://github.com/sk-palani/winnow  
 > (Underscore in the app ID replaces the hyphen in the GitHub username — Flathub rule.)
 
 Build milestones in order. Do not skip the safety rules.
@@ -31,7 +31,7 @@ Build milestones in order. Do not skip the safety rules.
 
 ## 2. Safety rules
 
-Enforce in `replica-core`, with a test for each.
+Enforce in `winnow-core`, with a test for each.
 
 1. No permanent delete — only `gio::File::trash` (or verified hard-link / move).
 2. At least one copy in a group always survives.
@@ -93,12 +93,12 @@ When two directories contain the **same set of files** (same relative paths and 
 3. **Move to a folder…** — originals leave their folders. Across disks: copy → BLAKE3 verify → delete source.
 
 ### Journal
-`$XDG_DATA_HOME/replica/journal/<timestamp>.jsonl`. Undo, crash messages, Recent Scans. Open = reopen results. Restore = put back files still in Trash.
+`$XDG_DATA_HOME/winnow/journal/<timestamp>.jsonl`. Undo, crash messages, Recent Scans. Open = reopen results. Restore = put back files still in Trash.
 
 ### Saved Sessions
 Reusable scan setups (not results). Each session stores folders + roles, exclude patterns, and scan options (min size, hidden, cross-fs, mode).
 
-- Path: `$XDG_DATA_HOME/replica/sessions/<id>.json`
+- Path: `$XDG_DATA_HOME/winnow/sessions/<id>.json`
 - Welcome lists them under **Saved Sessions**. **Open** loads Setup. **Delete** removes the setup only (never deletes user files).
 - Setup has **Save Session…** (name prompt). Saving again with the same name updates that session.
 - Distinct from **Recent Scans** (journal of Trash / hard-link batches).
@@ -146,7 +146,7 @@ Shortcuts: `Ctrl+O` folders, `Ctrl+Enter` start, `Space` preview/toggle, `Ctrl+A
 
 ## 6. Settings
 
-GSettings `io.github.sk_palani.Replica`: window size/maximized; defaults for new scans (mode, similarity, min size, hidden, cross-fs, …). Named **Saved Sessions** live as JSON under `$XDG_DATA_HOME/replica/sessions/` (folders, roles, excludes, options) — not only in GSettings.
+GSettings `io.github.sk_palani.Winnow`: window size/maximized; defaults for new scans (mode, similarity, min size, hidden, cross-fs, …). Named **Saved Sessions** live as JSON under `$XDG_DATA_HOME/winnow/sessions/` (folders, roles, excludes, options) — not only in GSettings.
 
 ---
 

@@ -82,8 +82,8 @@ fn hard_link_replace(keep: &Path, target: &Path) -> Result<(), ActionError> {
     let name = target
         .file_name()
         .and_then(|n| n.to_str())
-        .unwrap_or("replica-link");
-    let tmp = parent.join(format!(".{name}.replica-link-tmp"));
+        .unwrap_or("winnow-link");
+    let tmp = parent.join(format!(".{name}.winnow-link-tmp"));
     if tmp.exists() {
         let _ = fs::remove_file(&tmp);
     }

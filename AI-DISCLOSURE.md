@@ -80,6 +80,8 @@ Extent scale: **Generated** = written mostly by AI · **Assisted** = human-writt
 | 2026-12-08 | M5 | `crates/replica-gtk/src/window.rs` | Compare: single-tone wipe; cast shadow right-only; inset top/left viewport shadows match wipe | Generated | ☐ |
 | 2026-12-08 | M5 | `crates/replica-gtk/src/window.rs` | Similar tile click: in-place selection chrome (no thumbnail reload / full grid rebuild) | Generated | ☐ |
 | 2026-12-08 | M7 | `actions.rs`, `lib.rs`, `window.rs` | Move-to-Folder: relative paths when dest is under shared scan root; full absolute recreate for USB/cross-root | Generated | ☐ |
+| 2026-12-08 | Rename | crates `winnow-*`, data `io.github.sk_palani.Winnow.*`, meson, docs, screens, scripts, AGENTS/README/SPEC | Product rename Replica → Winnow (crates, app id, XDG paths, UI strings). Flatpak manifest left for human | Generated | ☐ |
+| 2026-12-08 | Rename | `Cargo.toml`, metainfo, `docs/SPEC.md`; GitHub remote | Repo renamed to `sk-palani/winnow`; URLs and `origin` updated | Generated | ☐ |
 
 ## Summary for the Flathub PR (fill in before submitting)
 > Approximate share of AI-generated code: __%. Affected areas: __. Everything was reviewed and tested by the maintainer. The manifest and this submission were written by hand.

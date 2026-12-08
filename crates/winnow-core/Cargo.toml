@@ -1,6 +1,6 @@
 [package]
-name = "replica-core"
-description = "Duplicate-finding engine for Replica (no GTK)"
+name = "winnow-core"
+description = "Duplicate-finding engine for Winnow (no GTK)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

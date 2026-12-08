@@ -1,5 +1,5 @@
 project(
-  'replica',
+  'winnow',
   version: '0.1.0',
   meson_version: '>= 1.2.0',
   license: 'GPL-3.0-or-later',
@@ -21,7 +21,7 @@ bindir = prefix / get_option('bindir')
 datadir = prefix / get_option('datadir')
 
 subdir('data')
-subdir('crates/replica-gtk')
+subdir('crates/winnow-gtk')
 
 gnome.post_install(
   gtk_update_icon_cache: true,

@@ -89,7 +89,7 @@ impl JournalBatch {
     }
 }
 
-/// `$XDG_DATA_HOME/replica/journal` (or override for tests).
+/// `$XDG_DATA_HOME/winnow/journal` (or override for tests).
 #[derive(Debug, Clone)]
 pub struct JournalStore {
     dir: PathBuf,
@@ -108,7 +108,7 @@ impl JournalStore {
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
             .ok_or(JournalError::BadDir)?;
-        Self::new(base.join("replica/journal"))
+        Self::new(base.join("winnow/journal"))
     }
 
     pub fn dir(&self) -> &Path {

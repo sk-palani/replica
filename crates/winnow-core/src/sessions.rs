@@ -84,7 +84,7 @@ impl SavedSession {
     }
 }
 
-/// `$XDG_DATA_HOME/replica/sessions`
+/// `$XDG_DATA_HOME/winnow/sessions`
 #[derive(Debug, Clone)]
 pub struct SessionStore {
     dir: PathBuf,
@@ -102,7 +102,7 @@ impl SessionStore {
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
             .ok_or(SessionError::BadDir)?;
-        Self::new(base.join("replica/sessions"))
+        Self::new(base.join("winnow/sessions"))
     }
 
     pub fn dir(&self) -> &Path {

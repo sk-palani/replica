@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use replica_core::{
+use winnow_core::{
     DuplicateGroup, FolderRole, HashedImage, JournalBatch, JournalStore, SavedSession, ScanConfig,
     ScanHandle, ScanMode, ScanRoot, ScanSummary, SessionStore, SimilarGroup, SimilarityTier, Stage,
 };
@@ -44,12 +44,12 @@ pub struct Session {
 impl Session {
     pub fn new() -> Self {
         let journal = JournalStore::default_location().unwrap_or_else(|_| {
-            let fallback = std::env::temp_dir().join("replica-journal");
+            let fallback = std::env::temp_dir().join("winnow-journal");
             JournalStore::new(&fallback)
                 .unwrap_or_else(|_| JournalStore::new(std::env::temp_dir()).expect("tmp journal"))
         });
         let sessions = SessionStore::default_location().unwrap_or_else(|_| {
-            let fallback = std::env::temp_dir().join("replica-sessions");
+            let fallback = std::env::temp_dir().join("winnow-sessions");
             SessionStore::new(&fallback)
                 .unwrap_or_else(|_| SessionStore::new(std::env::temp_dir()).expect("tmp sessions"))
         });

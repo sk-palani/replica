@@ -1,6 +1,6 @@
 # Developer setup
 
-How to get a machine ready to build Replica. Product: [`SPEC.md`](SPEC.md). Structure: [`ARCHITECTURE.md`](ARCHITECTURE.md). Milestones start at **M0**.
+How to get a machine ready to build Winnow. Product: [`SPEC.md`](SPEC.md). Structure: [`ARCHITECTURE.md`](ARCHITECTURE.md). Milestones start at **M0**.
 
 ## What you need
 
@@ -14,7 +14,7 @@ How to get a machine ready to build Replica. Product: [`SPEC.md`](SPEC.md). Stru
 | Optional: `flatpak-builder`, `appstream-util` | Flatpak builds and metainfo checks |
 | Optional: `libturbojpeg` / `libjpeg-turbo` headers | Faster JPEG decode for similar images |
 
-`replica-core` (the engine) has no GTK dependency. You can develop and test it with only Rust installed.
+`winnow-core` (the engine) has no GTK dependency. You can develop and test it with only Rust installed.
 
 ## 1. Rust
 
@@ -71,19 +71,19 @@ The script reports what is installed. It exits non-zero only when Rust is missin
 After the Cargo workspace and Meson project are in place:
 
 ```sh
-# Engine and CLI (no GTK required for replica-core alone)
+# Engine and CLI (no GTK required for winnow-core alone)
 cargo fmt --all
 cargo clippy --workspace -- -D warnings
 cargo test --workspace
 
-# Headless scan (when replica-cli exists)
-cargo run -p replica-cli -- scan ~/some/dir --exclude '**/node_modules'
+# Headless scan (when winnow-cli exists)
+cargo run -p winnow-cli -- scan ~/some/dir --exclude '**/node_modules'
 
 # GTK app via Meson
 meson setup _build
 meson compile -C _build
 meson test -C _build
-# or: cargo run -p replica-gtk
+# or: cargo run -p winnow-gtk
 ```
 
 Do not run destructive actions on real files during development. Use temp trees (`tempfile`).
@@ -103,7 +103,7 @@ The Flatpak **manifest** (`build-aux/*.json`) is written by the maintainer, not 
 
 ```sh
 flatpak-builder --user --install --force-clean _flatpak \
-  build-aux/io.github.sk_palani.Replica.json
+  build-aux/io.github.sk_palani.Winnow.json
 ```
 
 ## 6. Editor tips
@@ -141,9 +141,9 @@ Matching folders are specified (SPEC §3, milestone **M6**) — fingerprint tree
 **In progress:** **M5 Similar images** (dHash / BK-tree core → grid UI). M3 Smart Select and M4 live scan remain in the milestone list for after M5’s first slice.
 
 ```sh
-cargo test -p replica-core -p replica-cli
-cargo run -p replica-cli -- scan ~/some/dir --pretty
+cargo test -p winnow-core -p winnow-cli
+cargo run -p winnow-cli -- scan ~/some/dir --pretty
 ./scripts/run-app.sh          # host GTK, or Flatpak SDK fallback
 ```
 
-`./scripts/run-app.sh` grants `--filesystem=home` and `--filesystem=xdg-run/gvfsd` so the folder picker works inside the GNOME SDK. Saved setups live in `~/.local/share/replica/sessions/`.
+`./scripts/run-app.sh` grants `--filesystem=home` and `--filesystem=xdg-run/gvfsd` so the folder picker works inside the GNOME SDK. Saved setups live in `~/.local/share/winnow/sessions/`.

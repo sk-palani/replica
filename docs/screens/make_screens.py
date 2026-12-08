@@ -405,7 +405,7 @@ def save(name, title, desc, body):
 # =====================================================================
 def welcome_body():
     b = [R(0, 0, W, H, fill=C['window'])]
-    b.append(header(0, W, 'Replica', left=[('icon', 'plus')], right=[('icon', 'menu')], close=True))
+    b.append(header(0, W, 'Winnow', left=[('icon', 'plus')], right=[('icon', 'menu')], close=True))
     # status page illustration
     ill = [R(540, 160, 92, 116, 12, fill=C['ill_back']),
            R(568, 184, 92, 116, 12, fill=C['ill_doc'], stroke=C['ill_stroke'], sw=3)]
@@ -450,7 +450,7 @@ def welcome_body():
 
 
 def welcome():
-    save('1-welcome.svg', 'Replica — Welcome', 'Screen 1: Welcome / empty state', '\n'.join(welcome_body()))
+    save('1-welcome.svg', 'Winnow — Welcome', 'Screen 1: Welcome / empty state', '\n'.join(welcome_body()))
 
 
 # =====================================================================
@@ -529,7 +529,7 @@ def setup():
     m.append(T(X0 + 18, 857, 'This scan, from Preferences · 1 KB min · Hidden off · One disk · No symlinks', 13, 400, C['dim']))
     m.append(icon('chev_down', X0 + CW - 34, 836, 14, C['dim'], 1.8))
     b.append(G('find-group', *m))
-    save('2-scan-setup.svg', 'Replica — Scan Setup', 'Screen 2: Scan setup (folders, excludes, mode, threshold)', '\n'.join(b))
+    save('2-scan-setup.svg', 'Winnow — Scan Setup', 'Screen 2: Scan setup (folders, excludes, mode, threshold)', '\n'.join(b))
 
 
 # =====================================================================
@@ -593,7 +593,7 @@ def scanning_body():
 
 
 def scanning():
-    save('3-scanning.svg', 'Replica — Scanning', 'Screen 3: Scan in progress with named stages', '\n'.join(scanning_body()))
+    save('3-scanning.svg', 'Winnow — Scanning', 'Screen 3: Scan in progress with named stages', '\n'.join(scanning_body()))
 
 
 # =====================================================================
@@ -730,7 +730,7 @@ def results_body(sb=None, subtitle='Group 5 of 412', bar=('23 files selected', '
 
 
 def results():
-    save('4-results.svg', 'Replica — Results', 'Screen 4: Results for identical files (split view)', '\n'.join(results_body()))
+    save('4-results.svg', 'Winnow — Results', 'Screen 4: Results for identical files (split view)', '\n'.join(results_body()))
 
 
 # =====================================================================
@@ -817,7 +817,7 @@ def similar_body(show_bar=True):
 
 
 def similar():
-    save('5-similar-images.svg', 'Replica — Similar Images',
+    save('5-similar-images.svg', 'Winnow — Similar Images',
          'Screen 5: Similar-image group. The grid is the page; Compare opens the compare page. One photo is kept and cannot be selected.',
          '\n'.join(similar_body()))
 
@@ -862,7 +862,7 @@ def compare():
                T(X0 + CW - 22, PY + PH - 21, lb, 12.5, 600, '#ffffff', anchor='end')))
     b.append(undo_toast())
     b.append(bottom_bar(SW, W, '2 photos selected', '422 KB will be freed'))
-    save('5-compare.svg', 'Replica — Compare',
+    save('5-compare.svg', 'Winnow — Compare',
          'Screen 5 compare page: 100% crop of the kept photo beside a visibly softer lower-resolution photo. Back returns to the group.',
          '\n'.join(b))
 
@@ -894,7 +894,7 @@ def confirm():
     d.append(pill(DX + 24, DY + DH - 68, bw, 44, 'Cancel', 'neutral', None, 15, 12))
     d.append(pill(DX + 36 + bw, DY + DH - 68, bw, 44, 'Replace', 'destructive', None, 15, 12))
     b.append(G('alert-dialog', *d))
-    save('6-confirm-dialog.svg', 'Replica — Confirm',
+    save('6-confirm-dialog.svg', 'Winnow — Confirm',
          'Screen 6: Confirmation when every selected copy is on one disk. Files on other disks cannot be hard-linked. Move to Trash uses Undo instead.',
          '\n'.join(b))
 
@@ -1008,7 +1008,7 @@ def smart_select(fname, mode, presets, rules, add_hint, sel_text, free_text, war
     d.append(pill(X0 + CW - 196, fy2 + 14, 92, 36, 'Cancel', 'neutral'))
     d.append(pill(X0 + CW - 92, fy2 + 14, 92, 36, 'Apply', 'suggested'))
     b.append(G('smart-select-dialog', *d))
-    save(fname, 'Replica — Smart Select (' + mode + ')', desc, '\n'.join(b))
+    save(fname, 'Winnow — Smart Select (' + mode + ')', desc, '\n'.join(b))
 
 
 def smart_select_images():
@@ -1124,7 +1124,7 @@ def live_sidebar():
 def background_scan():
     b = results_body(sb=live_sidebar(), subtitle='Group 5 · ready to review',
                      bar=('2 files selected', '32 MB will be freed'), scanning_note=True)
-    save('9-scan-in-background.svg', 'Replica — Reviewing While Scanning',
+    save('9-scan-in-background.svg', 'Winnow — Reviewing While Scanning',
          'Screen 9: Finished groups can be reviewed while the scan runs. Still-growing groups are marked and left alone. The new-groups pill does not cover a row.',
          '\n'.join(b))
 
@@ -1202,7 +1202,7 @@ def preferences():
     d.append(icon('info', X0, y + 18, 14, C['dim'], 1.6))
     d.append(T(X0 + 22, y + 30, 'Defaults for a new scan. Advanced Options can change them for one scan.', 12.5, 400, C['dim']))
     b.append(G('preferences-dialog', *d))
-    save('10-preferences.svg', 'Replica — Preferences',
+    save('10-preferences.svg', 'Winnow — Preferences',
          'Screen 10: Preferences. Defaults for a new scan. Local AI is omitted until that feature exists.',
          '\n'.join(b))
 
@@ -1249,7 +1249,7 @@ def scan_problems():
     by = DY + DH - 64
     d.append(pill(X0 + CW - 168, by + 14, 168, 36, 'Copy Report', 'suggested', 'copy', 14))
     b.append(G('scan-problems-dialog', *d))
-    save('11-scan-problems.svg', 'Replica — Left Out',
+    save('11-scan-problems.svg', 'Winnow — Left Out',
          'Screen 11: Files that could not be read, and what was skipped on purpose. Retry is only offered for the file that changed. Copy Report is the action.',
          '\n'.join(b))
 

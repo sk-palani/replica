@@ -2,16 +2,16 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
-use replica_core::{
+use serde::Serialize;
+use winnow_core::{
     group_similar, hash_images_parallel, is_image_path, FolderRole, ScanConfig, ScanRoot, Scanner,
 };
-use serde::Serialize;
 
 #[derive(Parser)]
 #[command(
-    name = "replica",
+    name = "winnow",
     about = "Find duplicate files and similar images (CLI)",
-    version = replica_core::version()
+    version = winnow_core::version()
 )]
 struct Cli {
     #[command(subcommand)]
@@ -59,8 +59,8 @@ enum Commands {
 
 #[derive(Serialize)]
 struct ScanJson {
-    summary: replica_core::ScanSummary,
-    groups: Vec<replica_core::DuplicateGroup>,
+    summary: winnow_core::ScanSummary,
+    groups: Vec<winnow_core::DuplicateGroup>,
 }
 
 #[derive(Serialize)]
@@ -90,7 +90,7 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
         Commands::Version => {
-            println!("replica-core {}", replica_core::version());
+            println!("winnow-core {}", winnow_core::version());
         }
         Commands::Scan {
             dirs,

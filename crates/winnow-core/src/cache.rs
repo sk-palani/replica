@@ -1,7 +1,7 @@
 //! SQLite content-hash cache for warm identical-file rescans (M4).
 //!
 //! Keyed by `(dev, ino)` and valid only when `size` and `mtime_ns` still match.
-//! Path: `$XDG_CACHE_HOME/replica/hashes.db` (or `~/.cache/replica/hashes.db`).
+//! Path: `$XDG_CACHE_HOME/winnow/hashes.db` (or `~/.cache/winnow/hashes.db`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -267,7 +267,7 @@ impl HashCache {
 
 fn default_db_path() -> Result<PathBuf, CacheError> {
     let base = dirs::cache_dir().ok_or(CacheError::BadDir)?;
-    Ok(base.join("replica").join("hashes.db"))
+    Ok(base.join("winnow").join("hashes.db"))
 }
 
 fn unix_now() -> u64 {

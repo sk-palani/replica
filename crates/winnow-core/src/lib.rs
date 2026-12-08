@@ -1,4 +1,4 @@
-//! Engine crate for Replica. Keep this free of GTK/GLib.
+//! Engine crate for Winnow. Keep this free of GTK/GLib.
 //!
 //! M1: identical-files walk + hash funnel.
 //! M2: selection safety, verify, journal, hard-link actions.

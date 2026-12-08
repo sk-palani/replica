@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
-  <schema id="io.github.sk_palani.Replica" path="/io/github/sk_palani/Replica/">
+  <schema id="io.github.sk_palani.Winnow" path="/io/github/sk_palani/Winnow/">
     <key name="window-width" type="i">
       <default>900</default>
       <summary>Window width</summary>

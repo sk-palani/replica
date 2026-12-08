@@ -58,7 +58,7 @@ impl Scanner {
         };
 
         let _worker: JoinHandle<()> = std::thread::Builder::new()
-            .name("replica-scan".into())
+            .name("winnow-scan".into())
             .spawn(move || {
                 run_scan(config, cancel, pause, tx);
             })

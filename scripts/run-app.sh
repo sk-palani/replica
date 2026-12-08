@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 if pkg-config --exists gtk4 libadwaita-1 2>/dev/null; then
-  exec cargo run -p replica-gtk -- "$@"
+  exec cargo run -p winnow-gtk -- "$@"
 fi
 
 if ! command -v flatpak >/dev/null; then
@@ -34,4 +34,4 @@ exec flatpak run --devel --command=bash \
   --env=PATH=/usr/lib/sdk/rust-stable/bin:/usr/bin \
   --env=CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" \
   org.gnome.Sdk//50 \
-  -lc "cd \"$ROOT\" && cargo run -p replica-gtk -- $*"
+  -lc "cd \"$ROOT\" && cargo run -p winnow-gtk -- $*"

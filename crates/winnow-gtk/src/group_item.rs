@@ -24,7 +24,7 @@ mod imp {
 
     #[glib::object_subclass]
     impl ObjectSubclass for GroupItem {
-        const NAME: &'static str = "ReplicaGroupItem";
+        const NAME: &'static str = "WinnowGroupItem";
         type Type = super::GroupItem;
     }
 

@@ -1763,56 +1763,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
-name = "replica-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "jwalk",
- "replica-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "replica-core"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "blake3",
- "dirs",
- "globset",
- "image",
- "image_hasher",
- "jwalk",
- "kamadak-exif",
- "rayon",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "tracing",
- "xxhash-rust",
-]
-
-[[package]]
-name = "replica-gtk"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-channel",
- "gtk4",
- "jwalk",
- "libadwaita",
- "replica-core",
- "serde_json",
- "tempfile",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "rgb"
 version = "0.8.53"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2366,6 +2316,56 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "winnow-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "jwalk",
+ "serde",
+ "serde_json",
+ "winnow-core",
+]
+
+[[package]]
+name = "winnow-core"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "blake3",
+ "dirs",
+ "globset",
+ "image",
+ "image_hasher",
+ "jwalk",
+ "kamadak-exif",
+ "rayon",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "xxhash-rust",
+]
+
+[[package]]
+name = "winnow-gtk"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "gtk4",
+ "jwalk",
+ "libadwaita",
+ "serde_json",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "winnow-core",
 ]
 
 [[package]]

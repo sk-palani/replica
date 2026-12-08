@@ -10,7 +10,7 @@ mod util;
 mod window;
 
 use anyhow::Result;
-use application::ReplicaApplication;
+use application::WinnowApplication;
 use tracing_subscriber::EnvFilter;
 
 fn main() -> Result<()> {
@@ -20,7 +20,7 @@ fn main() -> Result<()> {
         )
         .init();
 
-    let app = ReplicaApplication::new();
+    let app = WinnowApplication::new();
     app.run();
     Ok(())
 }

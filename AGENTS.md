@@ -6,7 +6,7 @@ Read `docs/SPEC.md` and `docs/ARCHITECTURE.md` before writing code. Spec is feat
 - Build **one milestone at a time** (`SPEC.md` §8), in order. Don't start the next until tests pass.
 - Before each milestone, write a short plan (files to change, tests to add) and follow it.
 - After each change, run `cargo fmt --all`, `cargo clippy --workspace -- -D warnings` and `cargo test --workspace`. Fix failures before moving on.
-- Keep `replica-core` free of GTK/GLib so it builds and tests headless.
+- Keep `winnow-core` free of GTK/GLib so it builds and tests headless.
 - Prefer small modules matching `ARCHITECTURE.md` §2. No `unwrap()`/`expect()` on non-test filesystem paths.
 - If the spec is unclear, choose the safer behaviour and leave a `// DECISION:` comment.
 
@@ -38,8 +38,8 @@ This app targets Flathub. Their Generative AI policy requires disclosure and **f
 ## Commands
 ```sh
 cargo test --workspace
-cargo run -p replica-cli -- scan ~/some/dir --exclude '**/node_modules'
+cargo run -p winnow-cli -- scan ~/some/dir --exclude '**/node_modules'
 meson setup _build && meson compile -C _build
 # Flatpak: human-written manifest only
-# flatpak-builder --user --install --force-clean _flatpak build-aux/io.github.sk_palani.Replica.json
+# flatpak-builder --user --install --force-clean _flatpak build-aux/io.github.sk_palani.Winnow.json
 ```

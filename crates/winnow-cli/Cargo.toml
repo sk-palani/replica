@@ -1,6 +1,6 @@
 [package]
-name = "replica-cli"
-description = "Headless CLI for Replica"
+name = "winnow-cli"
+description = "Headless CLI for Winnow"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,11 +8,11 @@ repository.workspace = true
 rust-version.workspace = true
 
 [[bin]]
-name = "replica"
+name = "winnow"
 path = "src/main.rs"
 
 [dependencies]
-replica-core.workspace = true
+winnow-core.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 serde.workspace = true

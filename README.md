@@ -1,8 +1,8 @@
-# Replica
+# Winnow
 
 **Find and clean up duplicate files and similar photos.**
 
-Replica is a GNOME app (GTK 4 + libadwaita, written in Rust) that scans your folders and drives for identical files and look-alike photos, helps you decide which copy to keep, and cleans up safely. Files go to the Trash with Undo, never deleted permanently.
+Winnow is a GNOME app (GTK 4 + libadwaita, written in Rust) that scans your folders and drives for identical files and look-alike photos, helps you decide which copy to keep, and cleans up safely. Files go to the Trash with Undo, never deleted permanently.
 
 > 🚧 **Status: early development.** Nothing is built yet. This repository currently holds the product spec and designs.
 
@@ -45,7 +45,7 @@ rustup component add rustfmt clippy
 ./scripts/check-dev-env.sh
 
 cargo test --workspace
-cargo run -p replica-cli -- version
+cargo run -p winnow-cli -- version
 ./scripts/run-app.sh
 ```
 
@@ -57,4 +57,4 @@ meson setup _build && meson compile -C _build
 
 ## Licence
 
-Replica is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE).
+Winnow is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE).

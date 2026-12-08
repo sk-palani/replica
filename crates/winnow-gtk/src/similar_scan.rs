@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 
 use async_channel::Sender;
-use replica_core::{
+use winnow_core::{
     group_similar, hash_images_parallel, is_image_path, HashedImage, SimilarGroup, SimilarityTier,
 };
 

@@ -1,6 +1,6 @@
 [package]
-name = "replica-gtk"
-description = "GNOME UI for Replica"
+name = "winnow-gtk"
+description = "GNOME UI for Winnow"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,11 +8,11 @@ repository.workspace = true
 rust-version.workspace = true
 
 [[bin]]
-name = "replica-gtk"
+name = "winnow-gtk"
 path = "src/main.rs"
 
 [dependencies]
-replica-core.workspace = true
+winnow-core.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

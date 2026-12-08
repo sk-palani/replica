@@ -8,7 +8,7 @@
   Font: Adwaita Sans (falls back to Inter / Cantarell).
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1248" height="948" viewBox="0 0 1248 948">
-<title>Replica — Similar Images</title>
+<title>Winnow — Similar Images</title>
 <defs>
   <clipPath id="window-clip"><rect x="0" y="0" width="1200" height="900" rx="12"/></clipPath>
   <filter id="window-shadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.16"/></filter>

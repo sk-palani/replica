@@ -79,7 +79,7 @@ impl GroupSort {
     }
 }
 
-pub fn group_sort_key_name(group: &replica_core::DuplicateGroup) -> String {
+pub fn group_sort_key_name(group: &winnow_core::DuplicateGroup) -> String {
     group
         .files
         .first()
@@ -88,7 +88,7 @@ pub fn group_sort_key_name(group: &replica_core::DuplicateGroup) -> String {
         .unwrap_or_default()
 }
 
-pub fn sort_groups(groups: &mut [replica_core::DuplicateGroup], sort: GroupSort) {
+pub fn sort_groups(groups: &mut [winnow_core::DuplicateGroup], sort: GroupSort) {
     match sort {
         GroupSort::LargestSavings => {
             groups.sort_by(|a, b| {

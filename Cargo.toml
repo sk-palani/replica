@@ -1,25 +1,25 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/replica-core",
-    "crates/replica-cli",
-    "crates/replica-gtk",
+    "crates/winnow-core",
+    "crates/winnow-cli",
+    "crates/winnow-gtk",
 ]
 default-members = [
-    "crates/replica-core",
-    "crates/replica-cli",
-    "crates/replica-gtk",
+    "crates/winnow-core",
+    "crates/winnow-cli",
+    "crates/winnow-gtk",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/sk-palani/replica"
+repository = "https://github.com/sk-palani/winnow"
 rust-version = "1.85"
 
 [workspace.dependencies]
-replica-core = { path = "crates/replica-core" }
+winnow-core = { path = "crates/winnow-core" }
 anyhow = "1"
 thiserror = "2"
 tracing = "0.1"

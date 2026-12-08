@@ -13,15 +13,15 @@ endif
 build_script = '''
 set -euo pipefail
 export CARGO_HOME="@0@"
-cargo build --package replica-gtk --manifest-path "@1@" --target-dir "@2@" @3@
-cp "@2@/@4@/replica-gtk" "$1"
+cargo build --package winnow-gtk --manifest-path "@1@" --target-dir "@2@" @3@
+cp "@2@/@4@/winnow-gtk" "$1"
 '''.format(cargo_home, manifest, cargo_target, cargo_flags, cargo_profile)
 
 custom_target(
-  'replica-gtk-bin',
+  'winnow-gtk-bin',
   build_by_default: true,
   build_always_stale: true,
-  output: 'replica-gtk',
+  output: 'winnow-gtk',
   console: true,
   install: true,
   install_dir: bindir,

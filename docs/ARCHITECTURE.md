@@ -1,4 +1,4 @@
-# Replica — Architecture
+# Winnow — Architecture
 
 How the app is structured. Product behaviour is in [`SPEC.md`](SPEC.md). Setup: [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
@@ -23,25 +23,25 @@ How the app is structured. Product behaviour is in [`SPEC.md`](SPEC.md). Setup: 
 | Tests | built-in, `tempfile`, `proptest` |
 | Later | FFmpeg frames, `ort` for optional local AI |
 
-`replica-core` has **no** GTK/GLib dependency.
+`winnow-core` has **no** GTK/GLib dependency.
 
 ---
 
 ## 2. Layout
 
 ```
-replica/
+winnow/
 ├── Cargo.toml                 # workspace
 ├── meson.build
 ├── build-aux/                 # Flatpak manifest — human only
 ├── data/                      # desktop, metainfo, gschema, icons
 ├── crates/
-│   ├── replica-core/          # engine, headless tests
+│   ├── winnow-core/          # engine, headless tests
 │   │   └── src/               # config, walk, exact, similar, folders,
 │   │                          # sessions, journal, select, actions, verify,
 │   │                          # events, cache…
-│   ├── replica-cli/           # headless CLI
-│   └── replica-gtk/           # app: pages, widgets, dialogs, ui/*.blp
+│   ├── winnow-cli/           # headless CLI
+│   └── winnow-gtk/           # app: pages, widgets, dialogs, ui/*.blp
 ├── docs/                      # SPEC, ARCHITECTURE, screens
 └── tests/fixtures/            # generated trees, not committed binaries
 ```
@@ -51,7 +51,7 @@ replica/
 ## 3. Threads and events
 
 ```
- GTK main thread                         replica-core workers
+ GTK main thread                         winnow-core workers
  ───────────────                         ───────────────────
  Pages / widgets ── ScanConfig ──▶ Scanner::start → ScanHandle
         ▲                               walk → size → hash → group
@@ -90,11 +90,11 @@ SavedSession { id, name, updated_unix_ms, config: ScanConfig }
 
 | Store | Path | Purpose |
 |---|---|---|
-| Hash cache | `$XDG_CACHE_HOME/replica/hashes.db` | Warm rescans (M4) |
-| Journal | `$XDG_DATA_HOME/replica/journal/*.jsonl` | Trash / hard-link batches, Undo, Recent Scans |
-| Saved sessions | `$XDG_DATA_HOME/replica/sessions/<id>.json` | Named setups: roots, roles, excludes, options |
+| Hash cache | `$XDG_CACHE_HOME/winnow/hashes.db` | Warm rescans (M4) |
+| Journal | `$XDG_DATA_HOME/winnow/journal/*.jsonl` | Trash / hard-link batches, Undo, Recent Scans |
+| Saved sessions | `$XDG_DATA_HOME/winnow/sessions/<id>.json` | Named setups: roots, roles, excludes, options |
 
-`SessionStore` in `replica-core` (no GTK): `list`, `load`, `save`, `delete`. The GTK welcome page lists sessions; Setup calls `save` after a name dialog.
+`SessionStore` in `winnow-core` (no GTK): `list`, `load`, `save`, `delete`. The GTK welcome page lists sessions; Setup calls `save` after a name dialog.
 
 ---
 
@@ -126,10 +126,10 @@ SSD/NVMe: 8–16 parallel readers. HDD: one reader per disk, order by inode. `po
 - For each ancestor directory under a scan root, build fingerprint = BLAKE3 over sorted lines `relpath\0hexhash\n` (and a marker for empty dirs).
 - Group directories with identical fingerprints and ≥ 2 members. Drop groups that are nested under another matching-folder group’s reclaim set.
 - Reclaimable bytes = sum of file sizes in the tree × (copies − 1).
-- Module: `folders.rs` in `replica-core` (no GTK).
+- Module: `folders.rs` in `winnow-core` (no GTK).
 
 ### Cache
-`$XDG_CACHE_HOME/replica/hashes.db`. Valid when `(dev, ino, size, mtime_ns)` match. Drop unseen after 90 days. Batch inserts (~500 / txn).
+`$XDG_CACHE_HOME/winnow/hashes.db`. Valid when `(dev, ino, size, mtime_ns)` match. Drop unseen after 90 days. Batch inserts (~500 / txn).
 
 ### Similar images
 - JPEG/PNG/WebP/TIFF/GIF; HEIC optional; RAW via embedded preview if present.

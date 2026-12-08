@@ -51,7 +51,7 @@ pub struct HashedImage {
     pub size: u64,
 }
 
-/// True for common photo extensions Replica supports in Similar mode.
+/// True for common photo extensions Winnow supports in Similar mode.
 pub fn is_image_path(path: &Path) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
         matches!(

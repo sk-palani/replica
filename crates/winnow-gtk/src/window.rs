@@ -7,7 +7,7 @@ use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::gio;
 use gtk::glib;
-use replica_core::{
+use winnow_core::{
     clear_selection, move_selected_to_folder, recreate_path_under, replace_with_hard_links,
     same_disk_for_selection, select_all_but_kept, select_all_but_survivor, selected_count,
     selected_reclaimable, set_selected, set_similar_kept, set_similar_kept_at,
@@ -35,7 +35,7 @@ mod imp {
     use super::*;
 
     #[derive(Debug)]
-    pub struct ReplicaWindow {
+    pub struct WinnowWindow {
         pub session: RefCell<Session>,
         pub toast_overlay: adw::ToastOverlay,
         pub nav: adw::NavigationView,
@@ -120,7 +120,7 @@ mod imp {
         pub similar_tiles: RefCell<Vec<SimilarTileWidgets>>,
     }
 
-    impl Default for ReplicaWindow {
+    impl Default for WinnowWindow {
         fn default() -> Self {
             let identical_radio = gtk::CheckButton::new();
             let similar_radio = gtk::CheckButton::new();
@@ -224,17 +224,17 @@ mod imp {
     }
 
     #[glib::object_subclass]
-    impl ObjectSubclass for ReplicaWindow {
-        const NAME: &'static str = "ReplicaWindow";
-        type Type = super::ReplicaWindow;
+    impl ObjectSubclass for WinnowWindow {
+        const NAME: &'static str = "WinnowWindow";
+        type Type = super::WinnowWindow;
         type ParentType = adw::ApplicationWindow;
     }
 
-    impl ObjectImpl for ReplicaWindow {
+    impl ObjectImpl for WinnowWindow {
         fn constructed(&self) {
             self.parent_constructed();
             let obj = self.obj();
-            obj.set_title(Some("Replica"));
+            obj.set_title(Some("Winnow"));
             obj.set_default_width(1000);
             obj.set_default_height(700);
 
@@ -275,7 +275,7 @@ mod imp {
             self.compare_overlay.set_size_request(-1, 420);
             self.compare_overlay.add_css_class("card");
             self.compare_overlay
-                .add_css_class("replica-compare-viewport");
+                .add_css_class("winnow-compare-viewport");
             self.compare_overlay.set_overflow(gtk::Overflow::Hidden);
             self.compare_area.set_hexpand(true);
             self.compare_area.set_vexpand(true);
@@ -294,17 +294,17 @@ mod imp {
             // outer shadows, so viewport depth is painted inset instead.
             // Viewport corners: 12px = Adwaita .card / window radius.
             provider.load_from_string(
-                ".replica-compare-viewport { \
+                ".winnow-compare-viewport { \
                     border-radius: 12px; \
                  } \
-                 .replica-compare-handle { \
+                 .winnow-compare-handle { \
                     background: mix(@window_fg_color, @window_bg_color, 0.5); \
                     min-width: 2px; \
                     margin: 0 15px; \
                     border-radius: 2px; \
                     box-shadow: 2px 0 4px alpha(#1c1c1e, 0.35); \
                  } \
-                 .replica-compare-knob { \
+                 .winnow-compare-knob { \
                     background: @window_fg_color; \
                     color: mix(@window_fg_color, @window_bg_color, 0.35); \
                     min-width: 32px; \
@@ -314,15 +314,15 @@ mod imp {
                     box-shadow: 2px 0 5px alpha(#1c1c1e, 0.4), \
                                 0 1px 3px alpha(#1c1c1e, 0.25); \
                  } \
-                 .replica-compare-knob label { \
+                 .winnow-compare-knob label { \
                     font-weight: 700; \
                     padding: 0; \
                  } \
                  /* Trash: warm fill. Compare (max 2): accent outline. Pin: muted vs accent when Kept. */ \
-                 .replica-trash-selected { background: alpha(@destructive_color, 0.14); } \
-                 .replica-compare-pick { outline: 2px solid @accent_color; outline-offset: -2px; } \
-                 .replica-tile-check { background: alpha(@window_bg_color, 0.9); border-radius: 999px; padding: 4px; margin: 4px; } \
-                 .replica-keep-btn { \
+                 .winnow-trash-selected { background: alpha(@destructive_color, 0.14); } \
+                 .winnow-compare-pick { outline: 2px solid @accent_color; outline-offset: -2px; } \
+                 .winnow-tile-check { background: alpha(@window_bg_color, 0.9); border-radius: 999px; padding: 4px; margin: 4px; } \
+                 .winnow-keep-btn { \
                     background: alpha(@window_bg_color, 0.88); \
                     color: alpha(@window_fg_color, 0.55); \
                     border-radius: 999px; \
@@ -331,7 +331,7 @@ mod imp {
                     min-width: 28px; \
                     min-height: 28px; \
                  } \
-                 .replica-keep-btn.replica-keep-active { \
+                 .winnow-keep-btn.winnow-keep-active { \
                     background: @accent_bg_color; \
                     color: @accent_fg_color; \
                  } \
@@ -340,7 +340,7 @@ mod imp {
                  flowboxchild:selected, flowboxchild:focus, flowboxchild:focus-within { \
                     outline: none; border: none; box-shadow: none; background: transparent; \
                  } \
-                 .replica-action-bar button { min-height: 34px; padding-left: 14px; padding-right: 14px; }",
+                 .winnow-action-bar button { min-height: 34px; padding-left: 14px; padding-right: 14px; }",
             );
             if let Some(display) = gtk::gdk::Display::default() {
                 gtk::style_context_add_provider_for_display(
@@ -350,12 +350,12 @@ mod imp {
                 );
             }
             let bar = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            bar.add_css_class("replica-compare-handle");
+            bar.add_css_class("winnow-compare-handle");
             bar.set_hexpand(true);
             bar.set_vexpand(true);
             // Fixed square box → circular with border-radius (Label padding made a pill).
             let knob = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-            knob.add_css_class("replica-compare-knob");
+            knob.add_css_class("winnow-compare-knob");
             knob.set_size_request(32, 32);
             knob.set_halign(gtk::Align::Center);
             knob.set_valign(gtk::Align::Center);
@@ -399,26 +399,26 @@ mod imp {
         }
     }
 
-    impl WidgetImpl for ReplicaWindow {}
-    impl WindowImpl for ReplicaWindow {}
-    impl ApplicationWindowImpl for ReplicaWindow {}
-    impl AdwApplicationWindowImpl for ReplicaWindow {}
+    impl WidgetImpl for WinnowWindow {}
+    impl WindowImpl for WinnowWindow {}
+    impl ApplicationWindowImpl for WinnowWindow {}
+    impl AdwApplicationWindowImpl for WinnowWindow {}
 }
 
 glib::wrapper! {
-    pub struct ReplicaWindow(ObjectSubclass<imp::ReplicaWindow>)
+    pub struct WinnowWindow(ObjectSubclass<imp::WinnowWindow>)
         @extends gtk::Widget, gtk::Window, gtk::ApplicationWindow, adw::ApplicationWindow,
         @implements gio::ActionGroup, gio::ActionMap, gtk::Accessible, gtk::Buildable,
                     gtk::ConstraintTarget, gtk::Native, gtk::Root, gtk::ShortcutManager;
 }
 
-impl ReplicaWindow {
+impl WinnowWindow {
     pub fn new(app: &adw::Application) -> Self {
         glib::Object::builder().property("application", app).build()
     }
 
-    fn imp(&self) -> &imp::ReplicaWindow {
-        imp::ReplicaWindow::from_obj(self)
+    fn imp(&self) -> &imp::WinnowWindow {
+        imp::WinnowWindow::from_obj(self)
     }
 
     fn add_actions(&self) {
@@ -730,7 +730,7 @@ impl ReplicaWindow {
 
         adw::NavigationPage::builder()
             .child(&toolbar)
-            .title("Replica")
+            .title("Winnow")
             .tag("welcome")
             .build()
     }
@@ -1017,7 +1017,7 @@ impl ReplicaWindow {
             // SAFETY: bindings are dropped on unbind; ListItem is the owner key.
             unsafe {
                 list_item.set_data(
-                    "replica-bindings",
+                    "winnow-bindings",
                     Box::new((title_binding, subtitle_binding)),
                 );
             }
@@ -1028,7 +1028,7 @@ impl ReplicaWindow {
             };
             unsafe {
                 let _: Option<Box<(glib::Binding, glib::Binding)>> =
-                    list_item.steal_data("replica-bindings");
+                    list_item.steal_data("winnow-bindings");
             }
         });
         imp.group_view.set_factory(Some(&factory));
@@ -1245,7 +1245,7 @@ impl ReplicaWindow {
         let win = self.clone();
         clear_group.connect_clicked(move |_| win.clear_similar_group_selection());
         let btn_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        btn_row.add_css_class("replica-action-bar");
+        btn_row.add_css_class("winnow-action-bar");
         btn_row.append(&select_group);
         btn_row.append(&clear_group);
         btn_row.append(&imp.similar_compare_btn);
@@ -2016,7 +2016,7 @@ impl ReplicaWindow {
                     s.scanning = false;
                     s.handle = None;
                     if let Some(mut batch) = s.active_journal.take() {
-                        batch.summary = Some(replica_core::ScanSummary {
+                        batch.summary = Some(winnow_core::ScanSummary {
                             files_seen: s.similar_images.len() as u64,
                             groups: n as u64,
                             duplicate_files: s
@@ -2085,8 +2085,8 @@ impl ReplicaWindow {
             }
             ScanEvent::Warning(warning) => {
                 let (path, message) = match &warning {
-                    replica_core::ScanWarning::Unreadable { path, message } => (path, message),
-                    replica_core::ScanWarning::Skipped { path, reason } => (path, reason),
+                    winnow_core::ScanWarning::Unreadable { path, message } => (path, message),
+                    winnow_core::ScanWarning::Skipped { path, reason } => (path, reason),
                 };
                 self.toast(&format!("{} — {message}", path.display()));
             }
@@ -2655,7 +2655,7 @@ impl ReplicaWindow {
                 continue;
             };
             for member in group.files.iter().filter(|m| m.selected) {
-                if replica_core::contents_still_match(&keep.file, &member.file) {
+                if winnow_core::contents_still_match(&keep.file, &member.file) {
                     to_trash.push((member.file.path.clone(), member.file.size));
                 }
             }
@@ -2906,10 +2906,8 @@ impl ReplicaWindow {
         let imp = self.imp();
         let session = imp.session.borrow();
         let scan_roots: Vec<_> = session.roots.iter().map(|r| r.path.clone()).collect();
-        let mut batches: Vec<(
-            Option<replica_core::FileEntry>,
-            Vec<replica_core::FileEntry>,
-        )> = Vec::new();
+        let mut batches: Vec<(Option<winnow_core::FileEntry>, Vec<winnow_core::FileEntry>)> =
+            Vec::new();
         for group in &session.groups {
             let selected: Vec<_> = group
                 .files
@@ -2980,7 +2978,7 @@ impl ReplicaWindow {
         let session = imp.session.borrow();
         let scan_roots: Vec<_> = session.roots.iter().map(|r| r.path.clone()).collect();
         // Similar photos are not byte-identical — re-stat only, no content verify.
-        let mut selected: Vec<replica_core::FileEntry> = Vec::new();
+        let mut selected: Vec<winnow_core::FileEntry> = Vec::new();
         for group in &session.similar_groups {
             for member in group.members.iter().filter(|m| m.selected) {
                 let path = trash::resolve_existing_path(&member.image.path)
@@ -3286,14 +3284,14 @@ impl ReplicaWindow {
             let is_kept = mi == 0;
             let compare_slot = compare.iter().position(|&idx| idx == mi);
             if member.selected {
-                tile.card.add_css_class("replica-trash-selected");
+                tile.card.add_css_class("winnow-trash-selected");
             } else {
-                tile.card.remove_css_class("replica-trash-selected");
+                tile.card.remove_css_class("winnow-trash-selected");
             }
             if compare_slot.is_some() {
-                tile.card.add_css_class("replica-compare-pick");
+                tile.card.add_css_class("winnow-compare-pick");
             } else {
-                tile.card.remove_css_class("replica-compare-pick");
+                tile.card.remove_css_class("winnow-compare-pick");
             }
             apply_similar_badge(
                 &tile.badge,
@@ -3625,10 +3623,10 @@ impl ReplicaWindow {
             card.set_focusable(false);
             // Trash and Compare use different cues (fill vs accent outline).
             if member.selected {
-                card.add_css_class("replica-trash-selected");
+                card.add_css_class("winnow-trash-selected");
             }
             if is_compare_pick {
-                card.add_css_class("replica-compare-pick");
+                card.add_css_class("winnow-compare-pick");
             }
             card.set_size_request(crate::thumbnails::TILE_W + 16, -1);
 
@@ -3687,7 +3685,7 @@ impl ReplicaWindow {
             );
 
             let check = gtk::CheckButton::new();
-            check.add_css_class("replica-tile-check");
+            check.add_css_class("winnow-tile-check");
             check.set_active(member.selected);
             check.set_sensitive(!is_kept);
             check.set_halign(gtk::Align::Start);
@@ -3730,9 +3728,9 @@ impl ReplicaWindow {
 
             // Pin radio below the thumb (not on the image) so clicks are reliable.
             let pin = gtk::CheckButton::with_label(if is_kept { "Kept" } else { "Keep" });
-            pin.add_css_class("replica-keep-btn");
+            pin.add_css_class("winnow-keep-btn");
             if is_kept {
-                pin.add_css_class("replica-keep-active");
+                pin.add_css_class("winnow-keep-active");
             }
             pin.set_active(is_kept);
             pin.set_halign(gtk::Align::Start);
@@ -4250,7 +4248,7 @@ fn set_compare_identity(
     dims.set_text(&format!("{width} × {height} · {}", format_bytes(size)));
 }
 
-fn refresh_entry_meta(file: &mut replica_core::FileEntry) {
+fn refresh_entry_meta(file: &mut winnow_core::FileEntry) {
     if let Ok(meta) = std::fs::metadata(&file.path) {
         use std::os::unix::fs::MetadataExt;
         file.dev = meta.dev();
@@ -4263,10 +4261,10 @@ fn refresh_entry_meta(file: &mut replica_core::FileEntry) {
     }
 }
 
-fn file_entry_from_path(path: PathBuf) -> Option<replica_core::FileEntry> {
+fn file_entry_from_path(path: PathBuf) -> Option<winnow_core::FileEntry> {
     use std::os::unix::fs::MetadataExt;
     let meta = std::fs::metadata(&path).ok()?;
-    Some(replica_core::FileEntry {
+    Some(winnow_core::FileEntry {
         path,
         dev: meta.dev(),
         ino: meta.ino(),
@@ -4276,7 +4274,7 @@ fn file_entry_from_path(path: PathBuf) -> Option<replica_core::FileEntry> {
             .saturating_mul(1_000_000_000)
             .saturating_add(meta.mtime_nsec()),
         btime_ns: None,
-        root: replica_core::RootId(0),
+        root: winnow_core::RootId(0),
         root_role: FolderRole::Normal,
     })
 }
@@ -4296,10 +4294,7 @@ fn move_toast_message(moved_count: usize, skipped_count: usize) -> String {
 }
 
 fn execute_move_batches(
-    batches: Vec<(
-        Option<replica_core::FileEntry>,
-        Vec<replica_core::FileEntry>,
-    )>,
+    batches: Vec<(Option<winnow_core::FileEntry>, Vec<winnow_core::FileEntry>)>,
     dest: &Path,
     scan_roots: &[PathBuf],
 ) -> Result<
@@ -4340,7 +4335,7 @@ fn execute_move_batches(
     Ok((moved_count, skipped_count, moved_paths, journal_actions))
 }
 
-fn rewrite_group_paths(groups: &mut [replica_core::DuplicateGroup]) {
+fn rewrite_group_paths(groups: &mut [winnow_core::DuplicateGroup]) {
     for group in groups {
         for member in &mut group.files {
             member.file.path = crate::paths::prefer_host_path(&member.file.path);
