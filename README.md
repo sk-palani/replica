@@ -37,19 +37,21 @@ All designs are in [`docs/screens/`](docs/screens/). They are editable SVGs, wit
 
 ## Building
 
-The app scaffold (M0) is not in the tree yet. Set up the toolchain first:
+See [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) for packages. Quick start:
 
 ```sh
-# Install packages for your distro — see docs/DEVELOPMENT.md
 rustup default stable
 rustup component add rustfmt clippy
 ./scripts/check-dev-env.sh
+
+cargo test --workspace
+cargo run -p replica-cli -- version
+./scripts/run-app.sh
 ```
 
-Once M0 lands:
+With Meson (needs GTK packages):
 
 ```sh
-cargo test --workspace
 meson setup _build && meson compile -C _build
 ```
 

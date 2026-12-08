@@ -1,0 +1,58 @@
+{
+    "app-id": "io.github.sk_palani.Replica",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "50",
+    "sdk": "org.gnome.Sdk",
+    "sdk-extensions": [
+      "org.freedesktop.Sdk.Extension.rust-stable"
+    ],
+    "command": "replica-gtk",
+    "finish-args": [
+      "--share=ipc",
+      "--socket=fallback-x11",
+      "--socket=wayland",
+      "--device=dri",
+      "--filesystem=home",
+      "--filesystem=xdg-run/gvfsd",
+      "--talk-name=org.gtk.vfs.*",
+      "--env=GTK_USE_PORTAL=0"
+    ],
+    "build-options": {
+        "build-args": [
+            "--share=network"
+          ],
+      "append-path": "/usr/lib/sdk/rust-stable/bin",
+      "env": {
+        "CARGO_HOME": "/run/build/replica/cargo",
+        "RUSTFLAGS": "--remap-path-prefix =../"
+      }
+    },
+    
+    "modules": [
+      {
+        "name": "blueprint-compiler",
+        "buildsystem": "meson",
+        "sources": [
+          {
+            "type": "git",
+            "url": "https://gitlab.gnome.org/jwestman/blueprint-compiler.git",
+            "tag": "v0.16.0",
+            "commit": "04ef0944db56ab01307a29aaa7303df6067cb3c0"
+          }
+        ]
+      },
+      {
+        "name": "replica",
+        "buildsystem": "meson",
+        "config-opts": [
+          "--prefix=/app"
+        ],
+        "sources": [
+          {
+            "type": "dir",
+            "path": ".."
+          }
+        ]
+      }
+    ]
+  }

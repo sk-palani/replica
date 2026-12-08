@@ -134,8 +134,16 @@ for f in dark/*.svg; do rsvg-convert "$f" -o "png/dark/$(basename "${f%.svg}.png
 
 ## Current status
 
-Scaffold (M0) is not in the tree yet. Until then:
+M2 identical-files UI is in the tree: welcome → setup → scan → results, Trash + Undo, hard-link confirm, journal, **Saved Sessions**.
 
-1. Finish this setup checklist
-2. Read `SPEC.md` §2 (safety) and §8 (milestones), and `ARCHITECTURE.md` §2 (layout)
-3. Start with M0: workspace, Meson, empty `AdwApplicationWindow`, CI for fmt/clippy/tests
+Matching folders are specified (SPEC §3, milestone **M6**) — fingerprint trees from the identical scan, no second full read.
+
+**In progress:** **M5 Similar images** (dHash / BK-tree core → grid UI). M3 Smart Select and M4 live scan remain in the milestone list for after M5’s first slice.
+
+```sh
+cargo test -p replica-core -p replica-cli
+cargo run -p replica-cli -- scan ~/some/dir --pretty
+./scripts/run-app.sh          # host GTK, or Flatpak SDK fallback
+```
+
+`./scripts/run-app.sh` grants `--filesystem=home` and `--filesystem=xdg-run/gvfsd` so the folder picker works inside the GNOME SDK. Saved setups live in `~/.local/share/replica/sessions/`.

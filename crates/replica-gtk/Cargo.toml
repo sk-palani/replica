@@ -1,0 +1,26 @@
+[package]
+name = "replica-gtk"
+description = "GNOME UI for Replica"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "replica-gtk"
+path = "src/main.rs"
+
+[dependencies]
+replica-core.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+async-channel.workspace = true
+serde_json.workspace = true
+jwalk.workspace = true
+gtk.workspace = true
+adw.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

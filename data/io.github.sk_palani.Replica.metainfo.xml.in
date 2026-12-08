@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.sk_palani.Replica</id>
+  <name>Replica</name>
+  <summary>Find and clean up duplicate files and similar photos</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.sk_palani">
+    <name>sk-palani</name>
+  </developer>
+  <description>
+    <p>
+      Replica scans folders for identical files and similar photos, helps you
+      choose which copy to keep, and moves the rest to the Trash with Undo.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.sk_palani.Replica.desktop</launchable>
+  <url type="homepage">https://github.com/sk-palani/replica</url>
+  <url type="bugtracker">https://github.com/sk-palani/replica/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-07">
+      <description>
+        <p>Initial scaffold.</p>
+      </description>
+    </release>
+  </releases>
+</component>
