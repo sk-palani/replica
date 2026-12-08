@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.sk_palani.Winnow</id>
+  <name>Winnow</name>
+  <summary>Find and clean up duplicate files and similar photos</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.sk_palani">
+    <name>sk-palani</name>
+  </developer>
+  <description>
+    <p>Keep the grain, lose the chaff.</p>
+    <p>
+      Winnow scans folders for identical files and similar photos, helps you
+      choose which copy to keep, and moves the rest to the Trash with Undo.
+    </p>
+  </description>
+  <branding>
+    <color type="primary" scheme_preference="light">#f3e5c6</color>
+    <color type="primary" scheme_preference="dark">#3d3846</color>
+  </branding>
+  <launchable type="desktop-id">io.github.sk_palani.Winnow.desktop</launchable>
+  <url type="homepage">https://github.com/sk-palani/winnow</url>
+  <url type="bugtracker">https://github.com/sk-palani/winnow/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-07">
+      <description>
+        <p>Initial scaffold.</p>
+      </description>
+    </release>
+  </releases>
+</component>

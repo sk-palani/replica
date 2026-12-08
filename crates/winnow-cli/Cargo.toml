@@ -1,0 +1,20 @@
+[package]
+name = "winnow-cli"
+description = "Headless CLI for Winnow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "winnow"
+path = "src/main.rs"
+
+[dependencies]
+winnow-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jwalk.workspace = true

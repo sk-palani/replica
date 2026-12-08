@@ -1,9 +1,9 @@
-# Replica — Spec
+# Winnow — Spec
 
 Product behaviour, safety rules, screens and milestones. How the code is built lives in [`ARCHITECTURE.md`](ARCHITECTURE.md). Screen designs: `docs/screens/*.svg`.
 
-> **Name:** Replica · **App ID:** `io.github.sk_palani.Replica` · **Licence:** GPL-3.0-or-later  
-> Repo: https://github.com/sk-palani/replica  
+> **Name:** Winnow · **App ID:** `io.github.sk_palani.Winnow` · **Licence:** GPL-3.0-or-later  
+> Repo: https://github.com/sk-palani/winnow  
 > (Underscore in the app ID replaces the hyphen in the GitHub username — Flathub rule.)
 
 Build milestones in order. Do not skip the safety rules.
@@ -16,7 +16,8 @@ Build milestones in order. Do not skip the safety rules.
 |---|---|
 | **Who** | Everyday Linux users with messy folders, photo libraries on several drives, old backups |
 | **Promise** | Find duplicates fast, explain them clearly, never lose the only copy |
-| **Modes** | Identical files · Similar images · (Similar videos later) |
+| **Brand line** | Keep the grain, lose the chaff. |
+| **Modes** | Identical files · Matching folders (from identical scan) · Similar images · (Similar videos later) |
 | **Platform** | GNOME Flatpak |
 
 **Principles** ([GNOME HIG](https://developer.gnome.org/hig/principles.html)):
@@ -31,7 +32,7 @@ Build milestones in order. Do not skip the safety rules.
 
 ## 2. Safety rules
 
-Enforce in `replica-core`, with a test for each.
+Enforce in `winnow-core`, with a test for each.
 
 1. No permanent delete — only `gio::File::trash` (or verified hard-link / move).
 2. At least one copy in a group always survives.
@@ -77,13 +78,31 @@ Rule 1 is fixed: Keep folder, then Clean-up folders lose. Users reorder the rest
 
 Footer: live "Selects N · frees X GB" and Needs-review count. "Don't change groups I edited by hand" on by default.
 
+### Matching folders
+When two directories contain the **same set of files** (same relative paths and identical contents), show them as a **Matching folders** group — e.g. `foo` and `foo (Copy)`.
+
+- **How:** After the identical-files funnel, fingerprint each directory from its children’s relative paths + full content hashes already computed. No second full-file read.
+- **Intensity:** Cheap in-memory pass over walk results (sort + hash of fingerprints). Disk cost is already paid by identical mode.
+- **UI:** Separate section or filter on Identical results (“Matching folders”). Folder icon, item count, reclaimable = size of all but one tree.
+- **Nested trees:** If a parent directory is in a match group, do not also list its nested matching children as separate reclaimable groups (avoids double-counting). User can still see file-level groups inside.
+- **Safety:** Same rules as files — at least one folder copy survives; Keep-folder trees never selected; re-stat / re-verify before Trash; Trash moves the whole selected tree via GIO (Undo still applies).
+- **Not v1-blocking for Similar images** — lands as its own milestone after Identical UI.
+
 ### Actions
-1. **Move to Trash** — immediate, no confirm, Undo toast (~10 s). Welcome copy must say files go to Trash and can be put back. Recent Scans can **Restore** a journaled batch still in Trash. `Delete` key = same as the button.
-2. **Hard links** — same filesystem only. Mixed disks: row disabled ("not available for files on different disks"). Same disk: confirm dialog; note that other disks cannot be linked. Re-hash → temp link → atomic `rename`.
+1. **Move to Trash** — immediate, no confirm, Undo toast (~10 s). Welcome copy must say files go to Trash and can be put back. Recent Scans can **Restore** a journaled batch still in Trash. `Delete` key = same as the button. For Matching folders, Trash removes the selected directory trees.
+2. **Hard links** — same filesystem only. Mixed disks: row disabled ("not available for files on different disks"). Same disk: confirm dialog; note that other disks cannot be linked. Re-hash → temp link → atomic `rename`. Not used for whole-folder matches.
 3. **Move to a folder…** — originals leave their folders. Across disks: copy → BLAKE3 verify → delete source.
 
 ### Journal
-`$XDG_DATA_HOME/replica/journal/<timestamp>.jsonl`. Undo, crash messages, Recent Scans. Open = reopen results. Restore = put back files still in Trash.
+`$XDG_DATA_HOME/winnow/journal/<timestamp>.jsonl`. Undo, crash messages, Recent Scans. Open = reopen results. Restore = put back files still in Trash.
+
+### Saved Sessions
+Reusable scan setups (not results). Each session stores folders + roles, exclude patterns, and scan options (min size, hidden, cross-fs, mode).
+
+- Path: `$XDG_DATA_HOME/winnow/sessions/<id>.json`
+- Welcome lists them under **Saved Sessions**. **Open** loads Setup. **Delete** removes the setup only (never deletes user files).
+- Setup has **Save Session…** (name prompt). Saving again with the same name updates that session.
+- Distinct from **Recent Scans** (journal of Trash / hard-link batches).
 
 ---
 
@@ -104,10 +123,10 @@ Designs in `docs/screens/` (and `dark/`). Mockups may use a fixed accent; the ap
 
 | File | Screen | Notes |
 |---|---|---|
-| `1-welcome.svg` | Welcome | Trash + put back copy. Add Folders…, drop folders. Recent Scans: open / Restore |
-| `2-scan-setup.svg` | New scan | Folder roles, excludes (files + folders), Identical / Similar. Similarity scale only for Similar. Advanced Options = this scan, from Preferences |
+| `1-welcome.svg` | Welcome | Trash + put back copy. Add Folders…, drop folders. Saved Sessions: Open / Delete. Recent Scans: Restore |
+| `2-scan-setup.svg` | New scan | Folder roles, excludes (files + folders), Save Session…, Identical / Similar. Similarity scale only for Similar. Advanced Options = this scan, from Preferences |
 | `3-scanning.svg` | Progress | Results / Pause / Cancel. Review results so far. Unreadable → warning → screen 11 |
-| `4-results.svg` | Identical results | Needs-review count + badges. One search field. Kept reason badge. Hard links disabled across disks. Move to folder says originals leave |
+| `4-results.svg` | Identical results | Needs-review count + badges. One search field. Kept reason badge. Hard links disabled across disks. Move to folder says originals leave. Matching-folders filter/section when folder groups exist |
 | `5-similar-images.svg` | Similar results | Grid scrolls. Pinned photo sort (best quality default; kept stays first). Compare opens `5-compare.svg` |
 | `5-compare.svg` | Compare | 100% crop vs softer lower-res. Back to group |
 | `6-confirm-dialog.svg` | Hard-link confirm | Same-disk only. Trash never uses this |
@@ -128,7 +147,7 @@ Shortcuts: `Ctrl+O` folders, `Ctrl+Enter` start, `Space` preview/toggle, `Ctrl+A
 
 ## 6. Settings
 
-GSettings `io.github.sk_palani.Replica`: recent folders + roles, excludes, mode, similarity, min size, hidden, cross-fs, accurate mode, smart-select chains, respect-manual-choices, local-ai-enabled, window size/maximized.
+GSettings `io.github.sk_palani.Winnow`: window size/maximized; defaults for new scans (mode, similarity, min size, hidden, cross-fs, …). Named **Saved Sessions** live as JSON under `$XDG_DATA_HOME/winnow/sessions/` (folders, roles, excludes, options) — not only in GSettings. The last setup is also written to `$XDG_DATA_HOME/winnow/last-session.json` and restored on the next launch, so folders and scan options are still there without saving a name.
 
 ---
 
@@ -153,8 +172,9 @@ Each ends with `cargo test --workspace`, `cargo clippy -- -D warnings`, and a qu
 | **M3** Smart Select | Roles, rules, reasons, Needs review, dialog 8, presets, manual protect |
 | **M4** Live scan + cache | Streaming, new-groups pill, panel (9), SQLite cache, notify, inhibit. Meet perf targets |
 | **M5** Similar images | Hash, BK-tree, slider, grid, compare, image rules + dialog 7 |
-| **M6** Extras / Flathub | Hard links, move to folder, prefs, Left Out, shortcuts, i18n, metainfo, lint, tag, AI disclosure filled |
-| **M7+** | Videos, consolidate, junk, local AI |
+| **M6** Matching folders | Folder fingerprints from identical scan; results section; whole-tree Trash + safety tests |
+| **M7** Extras / Flathub | Hard links, move to folder, prefs, Left Out, shortcuts, i18n, metainfo, lint, tag, AI disclosure filled |
+| **M8+** | Videos, consolidate, junk, local AI |
 
 ---
 
@@ -173,7 +193,9 @@ Disclose AI-generated code. **No AI in the Flatpak manifest or submission text.*
 ## 10. Glossary
 
 - **Group** — identical or similar files together.
+- **Matching folders** — directories with the same relative file set and contents.
 - **Reclaimable space** — bytes freed if all but one copy go.
 - **Folder role** — Keep / Normal / Clean up.
 - **Needs review** — Smart Select tied; nothing selected.
 - **Head / tail hash** — first or last 4 KB, cheap reject.
+- **% alike** — for similar images: `round(100 × (1 − Hamming/64))`.

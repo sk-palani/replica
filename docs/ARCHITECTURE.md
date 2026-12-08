@@ -1,4 +1,4 @@
-# Replica — Architecture
+# Winnow — Architecture
 
 How the app is structured. Product behaviour is in [`SPEC.md`](SPEC.md). Setup: [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
@@ -23,24 +23,26 @@ How the app is structured. Product behaviour is in [`SPEC.md`](SPEC.md). Setup: 
 | Tests | built-in, `tempfile`, `proptest` |
 | Later | FFmpeg frames, `ort` for optional local AI |
 
-`replica-core` has **no** GTK/GLib dependency.
+`winnow-core` has **no** GTK/GLib dependency.
 
 ---
 
 ## 2. Layout
 
 ```
-replica/
+winnow/
 ├── Cargo.toml                 # workspace
 ├── meson.build
 ├── build-aux/                 # Flatpak manifest — human only
-├── data/                      # desktop, metainfo, gschema, icons
+├── resources/                 # icon and identity source (not installed)
+├── data/                      # desktop, metainfo, gschema, installed icons
 ├── crates/
-│   ├── replica-core/          # engine, headless tests
-│   │   └── src/               # config, walk, exact, similar, cache,
-│   │                          # select, actions, device, events
-│   ├── replica-cli/           # headless CLI
-│   └── replica-gtk/           # app: pages, widgets, dialogs, ui/*.blp
+│   ├── winnow-core/          # engine, headless tests
+│   │   └── src/               # config, walk, exact, similar, folders,
+│   │                          # sessions, journal, select, actions, verify,
+│   │                          # events, cache…
+│   ├── winnow-cli/           # headless CLI
+│   └── winnow-gtk/           # app: pages, widgets, dialogs, ui/*.blp
 ├── docs/                      # SPEC, ARCHITECTURE, screens
 └── tests/fixtures/            # generated trees, not committed binaries
 ```
@@ -50,7 +52,7 @@ replica/
 ## 3. Threads and events
 
 ```
- GTK main thread                         replica-core workers
+ GTK main thread                         winnow-core workers
  ───────────────                         ───────────────────
  Pages / widgets ── ScanConfig ──▶ Scanner::start → ScanHandle
         ▲                               walk → size → hash → group
@@ -82,7 +84,19 @@ FileEntry { path, dev, ino, size, mtime_ns, btime_ns, root }
 FolderRole { Keep, Normal, CleanUp }
 DuplicateGroup { id, kind, files, reclaimable_bytes }
 GroupMember { file, similarity, image, selected, decision, manual }
+SavedSession { id, name, updated_unix_ms, config: ScanConfig }
 ```
+
+### Persistence
+
+| Store | Path | Purpose |
+|---|---|---|
+| Hash cache | `$XDG_CACHE_HOME/winnow/hashes.db` | Warm rescans (M4) |
+| Journal | `$XDG_DATA_HOME/winnow/journal/*.jsonl` | Trash / hard-link batches, Undo, Recent Scans |
+| Saved sessions | `$XDG_DATA_HOME/winnow/sessions/<id>.json` | Named setups: roots, roles, excludes, options |
+| Last session | `$XDG_DATA_HOME/winnow/last-session.json` | Previous folders, roles, excludes and scan options, restored on startup |
+
+`SessionStore` in `winnow-core` (no GTK): `list`, `load`, `save`, `delete`. The GTK welcome page lists sessions; Setup calls `save` after a name dialog.
 
 ---
 
@@ -109,14 +123,22 @@ GroupMember { file, similarity, image, selected, decision, manual }
 
 SSD/NVMe: 8–16 parallel readers. HDD: one reader per disk, order by inode. `posix_fadvise(SEQUENTIAL)` then `DONTNEED`.
 
+### Matching folders (post-identical)
+- Input: every `FileEntry` with its BLAKE3 (or size+hash key from the funnel).
+- For each ancestor directory under a scan root, build fingerprint = BLAKE3 over sorted lines `relpath\0hexhash\n` (and a marker for empty dirs).
+- Group directories with identical fingerprints and ≥ 2 members. Drop groups that are nested under another matching-folder group’s reclaim set.
+- Reclaimable bytes = sum of file sizes in the tree × (copies − 1).
+- Module: `folders.rs` in `winnow-core` (no GTK).
+
 ### Cache
-`$XDG_CACHE_HOME/replica/hashes.db`. Valid when `(dev, ino, size, mtime_ns)` match. Drop unseen after 90 days. Batch inserts (~500 / txn).
+`$XDG_CACHE_HOME/winnow/hashes.db`. Valid when `(dev, ino, size, mtime_ns)` match. Drop unseen after 90 days. Batch inserts (~500 / txn).
 
 ### Similar images
 - JPEG/PNG/WebP/TIFF/GIF; HEIC optional; RAW via embedded preview if present.
-- Decode cheap (JPEG 1/8, EXIF thumb ≥ 160 px). Orient before hash.
-- dHash default; pHash in Accurate mode. BK-tree on Hamming distance — no all-pairs.
-- Thresholds: Nearly identical 2 · Very similar 5 (default) · Similar 8 · Loosely similar 12.
+- Decode cheap: EXIF JPEG thumb ≥ 160 px when present, else full decode then shrink to ≤ 256 px (hash only needs 8×8). Orient before hash. Parallelise with rayon. JPEG 1/8 via turbojpeg later.
+- Dual hash over center 80% crop: DoubleGradient (BK-tree) + Mean; distance = max(dg, mean). Centre crop cuts shared screenshot chrome. pHash in Accurate mode later. No all-pairs.
+- Thresholds: Identical 1 · Nearly identical 2 · Very similar 5 (default) · Similar 8 · Loosely similar 12.
+- Identical is the same picture with only size or colour changed (longest-edge scale ≤ 32, aspect skew ≤ 1.05). That pair stays in the group at every looser stop, even when the stop's own scale cap is tighter.
 - Cluster around a reference (highest res, then size). `% alike` = `round(100 × (1 − d/64))`.
 - Results slider regroups from cache (&lt; 200 ms target for 100k). Keep ticks; kept stays unticked; only in-threshold photos stay in the group.
 

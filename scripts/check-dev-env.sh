@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Report whether this machine has what Replica development needs.
+# Report whether this machine has what Winnow development needs.
 set -euo pipefail
 
 ok=0
@@ -35,7 +35,7 @@ check_pkg() {
   fi
 }
 
-echo "Replica development environment"
+echo "Winnow development environment"
 echo
 
 echo "Rust (required for any work)"

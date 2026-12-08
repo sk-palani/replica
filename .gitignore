@@ -3,6 +3,8 @@
 /_build/
 /_flatpak/
 /.flatpak-builder/
+/cargo-target/
+/cargo-home/
 *.so
 *.a
 
@@ -20,3 +22,4 @@
 # Generated / local
 *.log
 .cache/
+*.flatpak
