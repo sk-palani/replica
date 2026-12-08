@@ -98,11 +98,7 @@ impl SessionStore {
     }
 
     pub fn default_location() -> Result<Self, SessionError> {
-        let base = std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-            .ok_or(SessionError::BadDir)?;
-        Self::new(base.join("winnow/sessions"))
+        Self::new(data_home()?.join("winnow/sessions"))
     }
 
     pub fn dir(&self) -> &Path {
@@ -182,6 +178,72 @@ impl SessionStore {
         out.sort_by_key(|s| std::cmp::Reverse(s.updated_unix_ms));
         Ok(out)
     }
+}
+
+/// Folders and scan options from the previous run. Not a named Saved Session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LastSession {
+    pub mode: ScanMode,
+    /// Hamming radius for Similar images (ignored for Identical).
+    #[serde(default = "default_similar_threshold")]
+    pub similar_threshold: u32,
+    pub config: ScanConfig,
+    /// Named session this setup was saved as, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_name: Option<String>,
+}
+
+/// `$XDG_DATA_HOME/winnow/last-session.json`
+#[derive(Debug, Clone)]
+pub struct LastSessionStore {
+    path: PathBuf,
+}
+
+impl LastSessionStore {
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self { path: path.into() }
+    }
+
+    pub fn default_location() -> Result<Self, SessionError> {
+        Ok(Self::new(data_home()?.join("winnow/last-session.json")))
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn load(&self) -> Result<Option<LastSession>, SessionError> {
+        if !self.path.exists() {
+            return Ok(None);
+        }
+        let mut body = String::new();
+        File::open(&self.path)?.read_to_string(&mut body)?;
+        Ok(Some(serde_json::from_str(&body)?))
+    }
+
+    /// Write atomically so a crash cannot leave a half-written setup.
+    pub fn save(&self, session: &LastSession) -> Result<(), SessionError> {
+        if let Some(parent) = self.path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let tmp = self.path.with_extension("json.tmp");
+        {
+            let mut file = File::create(&tmp)?;
+            writeln!(file, "{}", serde_json::to_string_pretty(session)?)?;
+            file.sync_all()?;
+        }
+        fs::rename(&tmp, &self.path)?;
+        Ok(())
+    }
+}
+
+fn data_home() -> Result<PathBuf, SessionError> {
+    std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .ok_or(SessionError::BadDir)
 }
 
 fn now_ms() -> u64 {
@@ -295,5 +357,41 @@ mod tests {
             "threshold must be written to disk: {raw}"
         );
         assert!(loaded.summary_line().contains("Loosely similar"));
+    }
+
+    #[test]
+    fn last_session_roundtrip_and_missing_file() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("last-session.json");
+        let store = LastSessionStore::new(&path);
+        assert!(store.load().unwrap().is_none());
+
+        let session = LastSession {
+            mode: ScanMode::Similar,
+            similar_threshold: SimilarityTier::Identical.radius(),
+            config: sample_config(),
+            saved_id: Some("photos-1".into()),
+            saved_name: Some("Photos".into()),
+        };
+        store.save(&session).unwrap();
+        let loaded = store.load().unwrap().expect("saved last session");
+        assert_eq!(loaded, session);
+        assert!(!dir.path().join("last-session.json.tmp").exists());
+    }
+
+    #[test]
+    fn last_session_is_not_a_named_session() {
+        let dir = tempdir().unwrap();
+        let sessions = SessionStore::new(dir.path().join("sessions")).unwrap();
+        let last = LastSessionStore::new(dir.path().join("last-session.json"));
+        last.save(&LastSession {
+            mode: ScanMode::Identical,
+            similar_threshold: default_similar_threshold(),
+            config: sample_config(),
+            saved_id: None,
+            saved_name: None,
+        })
+        .unwrap();
+        assert!(sessions.list().unwrap().is_empty());
     }
 }

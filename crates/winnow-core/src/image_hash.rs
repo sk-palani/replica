@@ -249,6 +249,10 @@ pub fn distance(a: &HashedImage, b: &HashedImage) -> u32 {
 /// instant while tight tiers reject large resize / aspect mismatches.
 fn tier_dimension_limits(tier: SimilarityTier) -> (f64, f64) {
     match tier {
+        // DECISION: Identical allows a large resize (same framing) so a thumbnail
+        // and a full export of the same picture match. Aspect stays tight so a
+        // different crop is not "only size or colour".
+        SimilarityTier::Identical => (32.0, 1.05),
         SimilarityTier::NearlyIdentical => (1.35, 1.08),
         SimilarityTier::VerySimilar => (2.5, 1.15),
         SimilarityTier::Similar => (4.0, 1.25),
@@ -276,11 +280,21 @@ pub fn dimensions_compatible(a: &HashedImage, b: &HashedImage, tier: SimilarityT
 }
 
 /// True when fingerprints are within `radius` and dimensions fit that tier.
+///
+/// A pair that already qualifies as [`SimilarityTier::Identical`] stays grouped
+/// at every looser stop. Those stops have tighter scale caps, and dropping a
+/// resized copy when the slider moves right would hide a match the user already saw.
 pub fn within_radius(a: &HashedImage, b: &HashedImage, radius: u32) -> bool {
-    if distance(a, b) > radius {
+    let d = distance(a, b);
+    if d > radius {
         return false;
     }
-    dimensions_compatible(a, b, SimilarityTier::from_radius(radius))
+    let tier = SimilarityTier::from_radius(radius);
+    if dimensions_compatible(a, b, tier) {
+        return true;
+    }
+    d <= SimilarityTier::Identical.radius()
+        && dimensions_compatible(a, b, SimilarityTier::Identical)
 }
 
 #[cfg(test)]
@@ -495,6 +509,98 @@ mod tests {
             &hb,
             SimilarityTier::LooselySimilar
         ));
+    }
+
+    fn scene(w: u32, h: u32) -> RgbImage {
+        RgbImage::from_fn(w, h, |x, y| {
+            let band = ((x * 8 / w) + (y * 6 / h)) % 3;
+            match band {
+                0 => Rgb([40, 120, 200]),
+                1 => Rgb([220, 180, 40]),
+                _ => Rgb([30, 30, 35]),
+            }
+        })
+    }
+
+    #[test]
+    fn identical_tier_is_size_or_color_only() {
+        let dir = tempdir().unwrap();
+        let orig_path = dir.path().join("orig.png");
+        let resized_path = dir.path().join("resized.png");
+        let graded_path = dir.path().join("graded.png");
+        let gray_path = dir.path().join("gray.png");
+        let hue_path = dir.path().join("hue.png");
+        let wide_path = dir.path().join("wide.png");
+        let orig = scene(160, 120);
+        orig.save(&orig_path).unwrap();
+        image::imageops::resize(&orig, 40, 30, image::imageops::FilterType::Triangle)
+            .save(&resized_path)
+            .unwrap();
+        let graded = RgbImage::from_fn(160, 120, |x, y| {
+            let p = orig.get_pixel(x, y).0;
+            Rgb([
+                ((u16::from(p[0]) * 5) / 6) as u8,
+                ((u16::from(p[1]) * 4) / 5) as u8,
+                ((u16::from(p[2]) * 3) / 4) as u8,
+            ])
+        });
+        graded.save(&graded_path).unwrap();
+        RgbImage::from_fn(160, 120, |x, y| {
+            let p = orig.get_pixel(x, y).0;
+            let y = ((u16::from(p[0]) * 3 + u16::from(p[1]) * 6 + u16::from(p[2])) / 10) as u8;
+            Rgb([y, y, y])
+        })
+        .save(&gray_path)
+        .unwrap();
+        RgbImage::from_fn(160, 120, |x, y| {
+            let p = orig.get_pixel(x, y).0;
+            Rgb([p[2], p[0], p[1]])
+        })
+        .save(&hue_path)
+        .unwrap();
+        scene(220, 80).save(&wide_path).unwrap();
+
+        let h0 = hash_image(&orig_path).unwrap();
+        let resized = hash_image(&resized_path).unwrap();
+        let graded_h = hash_image(&graded_path).unwrap();
+        let gray = hash_image(&gray_path).unwrap();
+        let hue = hash_image(&hue_path).unwrap();
+        let wide = hash_image(&wide_path).unwrap();
+        let identical = SimilarityTier::Identical.radius();
+
+        assert!(
+            within_radius(&h0, &resized, identical),
+            "4× resize of the same picture is Identical, dist={}",
+            distance(&h0, &resized)
+        );
+        assert!(
+            within_radius(&h0, &graded_h, identical),
+            "colour grade of the same picture is Identical, dist={}",
+            distance(&h0, &graded_h)
+        );
+        assert!(
+            within_radius(&h0, &gray, identical),
+            "greyscale of the same picture is Identical, dist={}",
+            distance(&h0, &gray)
+        );
+        // Scale 4 exceeds Nearly identical (1.35) and Very similar (2.5). The
+        // pair must still stay grouped once the slider moves right.
+        assert!(within_radius(
+            &h0,
+            &resized,
+            SimilarityTier::NearlyIdentical.radius()
+        ));
+        assert!(within_radius(
+            &h0,
+            &resized,
+            SimilarityTier::VerySimilar.radius()
+        ));
+        assert!(
+            !within_radius(&h0, &hue, identical),
+            "a channel swap is a different picture, dist={}",
+            distance(&h0, &hue)
+        );
+        assert!(!within_radius(&h0, &wide, identical));
     }
 
     #[test]

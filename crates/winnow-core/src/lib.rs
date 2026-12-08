@@ -39,7 +39,7 @@ pub use selection::{
     clear_selection, name_penalty, same_disk_for_selection, select_all_but_survivor,
     selected_count, selected_reclaimable, set_selected, survivor, SelectionError,
 };
-pub use sessions::{SavedSession, SessionError, SessionStore};
+pub use sessions::{LastSession, LastSessionStore, SavedSession, SessionError, SessionStore};
 pub use similar::{
     default_radius, group_similar, select_all_but_kept, set_similar_kept, set_similar_kept_at,
     set_similar_selected, set_similar_selected_at, SimilarGroup, SimilarMember,

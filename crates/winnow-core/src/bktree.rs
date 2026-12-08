@@ -87,8 +87,12 @@ pub fn percent_alike(distance: u32) -> u32 {
 }
 
 /// Named similarity thresholds from SPEC / ARCHITECTURE.
+///
+/// `Identical` is the same picture with only size or colour changed.
+/// Looser stops stay to the right and only add matches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SimilarityTier {
+    Identical = 1,
     NearlyIdentical = 2,
     VerySimilar = 5,
     Similar = 8,
@@ -102,6 +106,7 @@ impl SimilarityTier {
 
     pub fn label(self) -> &'static str {
         match self {
+            Self::Identical => "Identical",
             Self::NearlyIdentical => "Nearly identical",
             Self::VerySimilar => "Very similar",
             Self::Similar => "Similar",
@@ -111,7 +116,8 @@ impl SimilarityTier {
 
     pub fn from_radius(radius: u32) -> Self {
         match radius {
-            0..=2 => Self::NearlyIdentical,
+            0..=1 => Self::Identical,
+            2 => Self::NearlyIdentical,
             3..=5 => Self::VerySimilar,
             6..=8 => Self::Similar,
             _ => Self::LooselySimilar,
@@ -142,5 +148,17 @@ mod tests {
         assert!(idxs.contains(&0));
         assert!(idxs.contains(&1));
         assert!(!idxs.contains(&2));
+    }
+
+    #[test]
+    fn identical_sits_left_of_nearly_identical() {
+        assert_eq!(SimilarityTier::Identical.radius(), 1);
+        assert_eq!(SimilarityTier::Identical.label(), "Identical");
+        assert_eq!(SimilarityTier::from_radius(1), SimilarityTier::Identical);
+        assert_eq!(
+            SimilarityTier::from_radius(2),
+            SimilarityTier::NearlyIdentical
+        );
+        assert!(SimilarityTier::Identical.radius() < SimilarityTier::NearlyIdentical.radius());
     }
 }

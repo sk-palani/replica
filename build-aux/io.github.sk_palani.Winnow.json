@@ -1,12 +1,12 @@
 {
-    "app-id": "io.github.sk_palani.Replica",
+    "app-id": "io.github.sk_palani.Winnow",
     "runtime": "org.gnome.Platform",
     "runtime-version": "50",
     "sdk": "org.gnome.Sdk",
     "sdk-extensions": [
       "org.freedesktop.Sdk.Extension.rust-stable"
     ],
-    "command": "replica-gtk",
+    "command": "winnow-gtk",
     "finish-args": [
       "--share=ipc",
       "--socket=fallback-x11",
@@ -23,7 +23,7 @@
           ],
       "append-path": "/usr/lib/sdk/rust-stable/bin",
       "env": {
-        "CARGO_HOME": "/run/build/replica/cargo",
+        "CARGO_HOME": "/run/build/winnow/cargo",
         "RUSTFLAGS": "--remap-path-prefix =../"
       }
     },
@@ -42,7 +42,7 @@
         ]
       },
       {
-        "name": "replica",
+        "name": "winnow",
         "buildsystem": "meson",
         "config-opts": [
           "--prefix=/app"

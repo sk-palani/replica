@@ -59,19 +59,21 @@ pub fn regroup(images: &[HashedImage], threshold: u32) -> Vec<SimilarGroup> {
 
 pub fn tier_from_scale(value: f64) -> SimilarityTier {
     match value.round() as i32 {
-        0 => SimilarityTier::NearlyIdentical,
-        1 => SimilarityTier::VerySimilar,
-        2 => SimilarityTier::Similar,
+        0 => SimilarityTier::Identical,
+        1 => SimilarityTier::NearlyIdentical,
+        2 => SimilarityTier::VerySimilar,
+        3 => SimilarityTier::Similar,
         _ => SimilarityTier::LooselySimilar,
     }
 }
 
 pub fn scale_from_tier(tier: SimilarityTier) -> f64 {
     match tier {
-        SimilarityTier::NearlyIdentical => 0.0,
-        SimilarityTier::VerySimilar => 1.0,
-        SimilarityTier::Similar => 2.0,
-        SimilarityTier::LooselySimilar => 3.0,
+        SimilarityTier::Identical => 0.0,
+        SimilarityTier::NearlyIdentical => 1.0,
+        SimilarityTier::VerySimilar => 2.0,
+        SimilarityTier::Similar => 3.0,
+        SimilarityTier::LooselySimilar => 4.0,
     }
 }
 

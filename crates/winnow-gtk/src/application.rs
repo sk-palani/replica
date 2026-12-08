@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::gio;
@@ -7,6 +9,19 @@ use gtk::prelude::ApplicationExtManual;
 use crate::window::WinnowWindow;
 
 const APP_ID: &str = "io.github.sk_palani.Winnow";
+
+/// Dev builds are not installed, so point the icon theme at `data/icons`.
+fn register_source_icons() {
+    gtk::Window::set_default_icon_name(APP_ID);
+    let icons = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/icons");
+    let Ok(icons) = icons.canonicalize() else {
+        return;
+    };
+    let Some(display) = gtk::gdk::Display::default() else {
+        return;
+    };
+    gtk::IconTheme::for_display(&display).add_search_path(icons);
+}
 
 mod imp {
     use super::*;
@@ -25,6 +40,7 @@ mod imp {
 
     impl ApplicationImpl for WinnowApplication {
         fn activate(&self) {
+            register_source_icons();
             let app = self.obj();
             let window = app
                 .active_window()

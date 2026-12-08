@@ -523,7 +523,7 @@ def setup():
     m.append(sep(X0, X0 + CW, 724))
     m.append(T(X0 + 18, 752, 'Similarity', 15))
     m.append(T(X0 + CW - 18, 752, 'Only for Similar Images', 13, 400, C['dim'], anchor='end'))
-    m.append(slider(X0 + 24, X0 + CW - 24, 774, 1 / 3, ['Nearly identical', 'Very similar', 'Similar', 'Loosely similar']))
+    m.append(slider(X0 + 24, X0 + CW - 24, 774, 0.5, ['Identical', 'Nearly identical', 'Very similar', 'Similar', 'Loosely similar']))
     m.append(sep(X0, X0 + CW, 816))
     m.append(T(X0 + 18, 838, 'Advanced Options', 15))
     m.append(T(X0 + 18, 857, 'This scan, from Preferences · 1 KB min · Hidden off · One disk · No symlinks', 13, 400, C['dim']))

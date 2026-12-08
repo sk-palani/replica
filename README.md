@@ -1,6 +1,8 @@
 # Winnow
 
-**Find and clean up duplicate files and similar photos.**
+![Winnow icon](data/icons/hicolor/scalable/apps/io.github.sk_palani.Winnow.svg)
+
+**Keep the grain, lose the chaff.** Find and clean up duplicate files and similar photos.
 
 Winnow is a GNOME app (GTK 4 + libadwaita, written in Rust) that scans your folders and drives for identical files and look-alike photos, helps you decide which copy to keep, and cleans up safely. Files go to the Trash with Undo, never deleted permanently.
 
@@ -12,7 +14,7 @@ Winnow is a GNOME app (GTK 4 + libadwaita, written in Rust) that scans your fold
 
 - **Scan several folders and drives at once**, with exclude patterns (`**/node_modules`, `*.tmp`, …) that skip matching folders entirely
 - **Identical files**: a fast funnel (size → first/last 4 KB → full BLAKE3 hash), so most files are never fully read
-- **Similar images** with a live similarity slider ("Nearly identical" → "Loosely similar") and side-by-side compare
+- **Similar images** with a live similarity slider ("Identical" → "Loosely similar") and side-by-side compare
 - **Smart Select**: folder roles (Keep / Normal / Clean up) plus ordered rules such as best quality, cleanest name or oldest, with a clear reason for every kept copy
 - **Safe by design**: at least one copy is always kept, files are re-checked before every action, and Move to Trash comes with Undo
 - **Stays responsive**: review results while the scan is still running

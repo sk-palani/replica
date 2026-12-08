@@ -34,7 +34,8 @@ winnow/
 ├── Cargo.toml                 # workspace
 ├── meson.build
 ├── build-aux/                 # Flatpak manifest — human only
-├── data/                      # desktop, metainfo, gschema, icons
+├── resources/                 # icon and identity source (not installed)
+├── data/                      # desktop, metainfo, gschema, installed icons
 ├── crates/
 │   ├── winnow-core/          # engine, headless tests
 │   │   └── src/               # config, walk, exact, similar, folders,
@@ -93,6 +94,7 @@ SavedSession { id, name, updated_unix_ms, config: ScanConfig }
 | Hash cache | `$XDG_CACHE_HOME/winnow/hashes.db` | Warm rescans (M4) |
 | Journal | `$XDG_DATA_HOME/winnow/journal/*.jsonl` | Trash / hard-link batches, Undo, Recent Scans |
 | Saved sessions | `$XDG_DATA_HOME/winnow/sessions/<id>.json` | Named setups: roots, roles, excludes, options |
+| Last session | `$XDG_DATA_HOME/winnow/last-session.json` | Previous folders, roles, excludes and scan options, restored on startup |
 
 `SessionStore` in `winnow-core` (no GTK): `list`, `load`, `save`, `delete`. The GTK welcome page lists sessions; Setup calls `save` after a name dialog.
 
@@ -135,7 +137,8 @@ SSD/NVMe: 8–16 parallel readers. HDD: one reader per disk, order by inode. `po
 - JPEG/PNG/WebP/TIFF/GIF; HEIC optional; RAW via embedded preview if present.
 - Decode cheap: EXIF JPEG thumb ≥ 160 px when present, else full decode then shrink to ≤ 256 px (hash only needs 8×8). Orient before hash. Parallelise with rayon. JPEG 1/8 via turbojpeg later.
 - Dual hash over center 80% crop: DoubleGradient (BK-tree) + Mean; distance = max(dg, mean). Centre crop cuts shared screenshot chrome. pHash in Accurate mode later. No all-pairs.
-- Thresholds: Nearly identical 2 · Very similar 5 (default) · Similar 8 · Loosely similar 12.
+- Thresholds: Identical 1 · Nearly identical 2 · Very similar 5 (default) · Similar 8 · Loosely similar 12.
+- Identical is the same picture with only size or colour changed (longest-edge scale ≤ 32, aspect skew ≤ 1.05). That pair stays in the group at every looser stop, even when the stop's own scale cap is tighter.
 - Cluster around a reference (highest res, then size). `% alike` = `round(100 × (1 − d/64))`.
 - Results slider regroups from cache (&lt; 200 ms target for 100k). Keep ticks; kept stays unticked; only in-threshold photos stay in the group.
 

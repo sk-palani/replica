@@ -16,6 +16,7 @@ Build milestones in order. Do not skip the safety rules.
 |---|---|
 | **Who** | Everyday Linux users with messy folders, photo libraries on several drives, old backups |
 | **Promise** | Find duplicates fast, explain them clearly, never lose the only copy |
+| **Brand line** | Keep the grain, lose the chaff. |
 | **Modes** | Identical files · Matching folders (from identical scan) · Similar images · (Similar videos later) |
 | **Platform** | GNOME Flatpak |
 
@@ -146,7 +147,7 @@ Shortcuts: `Ctrl+O` folders, `Ctrl+Enter` start, `Space` preview/toggle, `Ctrl+A
 
 ## 6. Settings
 
-GSettings `io.github.sk_palani.Winnow`: window size/maximized; defaults for new scans (mode, similarity, min size, hidden, cross-fs, …). Named **Saved Sessions** live as JSON under `$XDG_DATA_HOME/winnow/sessions/` (folders, roles, excludes, options) — not only in GSettings.
+GSettings `io.github.sk_palani.Winnow`: window size/maximized; defaults for new scans (mode, similarity, min size, hidden, cross-fs, …). Named **Saved Sessions** live as JSON under `$XDG_DATA_HOME/winnow/sessions/` (folders, roles, excludes, options) — not only in GSettings. The last setup is also written to `$XDG_DATA_HOME/winnow/last-session.json` and restored on the next launch, so folders and scan options are still there without saving a name.
 
 ---
 

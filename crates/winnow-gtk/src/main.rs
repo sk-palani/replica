@@ -1,4 +1,6 @@
 mod application;
+mod compare_diff;
+mod compare_view;
 mod group_item;
 mod paths;
 mod preview;

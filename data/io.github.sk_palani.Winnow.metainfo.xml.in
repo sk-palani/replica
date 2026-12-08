@@ -9,11 +9,16 @@
     <name>sk-palani</name>
   </developer>
   <description>
+    <p>Keep the grain, lose the chaff.</p>
     <p>
       Winnow scans folders for identical files and similar photos, helps you
       choose which copy to keep, and moves the rest to the Trash with Undo.
     </p>
   </description>
+  <branding>
+    <color type="primary" scheme_preference="light">#f3e5c6</color>
+    <color type="primary" scheme_preference="dark">#3d3846</color>
+  </branding>
   <launchable type="desktop-id">io.github.sk_palani.Winnow.desktop</launchable>
   <url type="homepage">https://github.com/sk-palani/winnow</url>
   <url type="bugtracker">https://github.com/sk-palani/winnow/issues</url>

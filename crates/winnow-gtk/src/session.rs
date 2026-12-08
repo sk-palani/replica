@@ -3,8 +3,9 @@
 use std::path::PathBuf;
 
 use winnow_core::{
-    DuplicateGroup, FolderRole, HashedImage, JournalBatch, JournalStore, SavedSession, ScanConfig,
-    ScanHandle, ScanMode, ScanRoot, ScanSummary, SessionStore, SimilarGroup, SimilarityTier, Stage,
+    DuplicateGroup, FolderRole, HashedImage, JournalBatch, JournalStore, LastSession,
+    LastSessionStore, SavedSession, ScanConfig, ScanHandle, ScanMode, ScanRoot, ScanSummary,
+    SessionStore, SimilarGroup, SimilarityTier, Stage,
 };
 
 use crate::trash::TrashBatch;
@@ -17,7 +18,7 @@ pub struct Session {
     pub include_hidden: bool,
     pub cross_filesystems: bool,
     pub mode: ScanMode,
-    /// Hamming radius for similar images (2 / 5 / 8 / 12).
+    /// Hamming radius for similar images (1 / 2 / 5 / 8 / 12).
     pub similar_threshold: u32,
     pub groups: Vec<DuplicateGroup>,
     pub similar_groups: Vec<SimilarGroup>,
@@ -32,6 +33,8 @@ pub struct Session {
     pub selected_group: Option<usize>,
     pub journal: JournalStore,
     pub sessions: SessionStore,
+    /// Folders and scan options restored on the next launch.
+    pub last: LastSessionStore,
     /// Currently loaded saved-session id, if any.
     pub active_saved_id: Option<String>,
     pub active_saved_name: Option<String>,
@@ -53,6 +56,9 @@ impl Session {
             SessionStore::new(&fallback)
                 .unwrap_or_else(|_| SessionStore::new(std::env::temp_dir()).expect("tmp sessions"))
         });
+        let last = LastSessionStore::default_location().unwrap_or_else(|_| {
+            LastSessionStore::new(std::env::temp_dir().join("winnow-last-session.json"))
+        });
         Self {
             roots: Vec::new(),
             excludes: Vec::new(),
@@ -73,6 +79,7 @@ impl Session {
             selected_group: None,
             journal,
             sessions,
+            last,
             active_saved_id: None,
             active_saved_name: None,
             active_journal: None,
@@ -126,6 +133,28 @@ impl Session {
         self.similar_threshold = saved.similar_threshold;
         self.active_saved_id = Some(saved.id.clone());
         self.active_saved_name = Some(saved.name.clone());
+    }
+
+    pub fn apply_last(&mut self, last: &LastSession) {
+        self.roots = last.config.roots.clone();
+        self.excludes = last.config.excludes.clone();
+        self.min_size = last.config.min_size;
+        self.include_hidden = last.config.include_hidden;
+        self.cross_filesystems = last.config.cross_filesystems;
+        self.mode = last.mode;
+        self.similar_threshold = last.similar_threshold;
+        self.active_saved_id = last.saved_id.clone();
+        self.active_saved_name = last.saved_name.clone();
+    }
+
+    pub fn last_snapshot(&self) -> LastSession {
+        LastSession {
+            mode: self.mode,
+            similar_threshold: self.similar_threshold,
+            config: self.scan_config(),
+            saved_id: self.active_saved_id.clone(),
+            saved_name: self.active_saved_name.clone(),
+        }
     }
 
     pub fn build_saved_session(&self, name: &str) -> SavedSession {

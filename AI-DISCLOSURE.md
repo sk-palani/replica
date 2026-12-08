@@ -82,6 +82,14 @@ Extent scale: **Generated** = written mostly by AI · **Assisted** = human-writt
 | 2026-12-08 | M7 | `actions.rs`, `lib.rs`, `window.rs` | Move-to-Folder: relative paths when dest is under shared scan root; full absolute recreate for USB/cross-root | Generated | ☐ |
 | 2026-12-08 | Rename | crates `winnow-*`, data `io.github.sk_palani.Winnow.*`, meson, docs, screens, scripts, AGENTS/README/SPEC | Product rename Replica → Winnow (crates, app id, XDG paths, UI strings). Flatpak manifest left for human | Generated | ☐ |
 | 2026-12-08 | Rename | `Cargo.toml`, metainfo, `docs/SPEC.md`; GitHub remote | Repo renamed to `sk-palani/winnow`; URLs and `origin` updated | Generated | ☐ |
+| 2026-12-08 | Identity | `data/icons/hicolor/**`, `data/meson.build`, metainfo, `application.rs`, `window.rs`, README, SPEC | Install the basket app icon and symbolic icon from `resources/`; welcome mark, brand line, Flathub banner colours | Generated | ☐ |
+| 2026-12-08 | M5 | `bktree.rs`, `image_hash.rs`, `similar.rs`, `similar_scan.rs`, `window.rs`, `session.rs`, ARCHITECTURE, README | Similar slider gains Identical before Nearly identical: same picture, size or colour only; that pair stays grouped at looser stops | Generated | ☐ |
+| 2026-12-08 | M5 experiment | `compare_diff.rs`, `window.rs`, `main.rs` | Compare: optional accent tint on pixels that differ; checkbox restores the plain wipe | Generated | ☐ |
+| 2026-12-08 | M5 | `compare_view.rs`, `window.rs`, `main.rs` | Compare: zoom, Fit, 100% actual size, scroll-zoom, and pan by drag or arrow keys so a crop can be scanned | Generated | ☐ |
+| 2026-12-08 | M5 experiment | `compare_diff.rs`, `window.rs` | Compare outline instead of a solid tint; press-and-hold hides the outline so the photo shows through | Generated | ☐ |
+| 2026-12-08 | M5 experiment | `compare_diff.rs`, `window.rs` | Diff stroke is translucent amber; Outline differences is a centered pill toggle | Generated | ☐ |
+| 2026-12-08 | M5 experiment | `window.rs` | Outline differences pill sits on the zoom-control row | Generated | ☐ |
+| 2026-12-08 | M2 | `sessions.rs`, `session.rs`, `window.rs`, `lib.rs`, SPEC, ARCHITECTURE | Restore the last folders, roles, excludes and scan options on startup; Welcome shows Continue when a previous setup exists | Generated | ☐ |
 
 ## Summary for the Flathub PR (fill in before submitting)
 > Approximate share of AI-generated code: __%. Affected areas: __. Everything was reviewed and tested by the maintainer. The manifest and this submission were written by hand.

@@ -41,6 +41,11 @@ mod imp {
         pub nav: adw::NavigationView,
         pub saved_list: gtk::ListBox,
         pub recent_list: gtk::ListBox,
+        pub continue_btn: gtk::Button,
+        pub continue_hint: gtk::Label,
+        pub add_folders_btn: gtk::Button,
+        /// Skip writing last-session.json while startup is applying it.
+        pub restoring_last: Cell<bool>,
         pub folder_list: gtk::ListBox,
         pub excludes_status: gtk::Label,
         pub exclude_entry: gtk::Entry,
@@ -97,8 +102,20 @@ mod imp {
         pub compare_area: gtk::DrawingArea,
         pub compare_handle: gtk::Box,
         pub compare_frac: Cell<f64>,
+        /// Zoom 1.0 fits the photo. Pan is in view pixels.
+        pub compare_zoom: Cell<f64>,
+        pub compare_pan_x: Cell<f64>,
+        pub compare_pan_y: Cell<f64>,
+        pub compare_drag_pan: Cell<bool>,
+        pub compare_pan_at_drag: Cell<(f64, f64)>,
+        pub compare_zoom_label: gtk::Label,
         pub compare_pixbuf_kept: RefCell<Option<gtk::gdk_pixbuf::Pixbuf>>,
         pub compare_pixbuf_other: RefCell<Option<gtk::gdk_pixbuf::Pixbuf>>,
+        /// EXPERIMENT: compare diff — checkbox and cached tint. Delete with `compare_diff.rs`.
+        pub compare_diff_toggle: gtk::ToggleButton,
+        pub compare_diff_cache: RefCell<Option<(i32, i32, gtk::gdk_pixbuf::Pixbuf)>>,
+        /// True while the pointer is held on the photo, so the outline is hidden.
+        pub compare_diff_held: Cell<bool>,
         pub compare_left_name: gtk::Label,
         pub compare_left_path: gtk::Label,
         pub compare_left_dims: gtk::Label,
@@ -128,15 +145,15 @@ mod imp {
             identical_radio.set_active(true);
 
             let setup_similarity_scale =
-                gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 3.0, 1.0);
+                gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 4.0, 1.0);
             setup_similarity_scale.set_draw_value(false);
             setup_similarity_scale.set_hexpand(true);
-            setup_similarity_scale.set_value(1.0); // Very similar
+            setup_similarity_scale.set_value(2.0); // Very similar
 
-            let similar_scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 3.0, 1.0);
+            let similar_scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 4.0, 1.0);
             similar_scale.set_draw_value(false);
             similar_scale.set_hexpand(true);
-            similar_scale.set_value(1.0);
+            similar_scale.set_value(2.0); // Very similar
 
             let group_store = gio::ListStore::new::<GroupItem>();
             let group_selection = gtk::SingleSelection::new(Some(group_store.clone()));
@@ -153,6 +170,10 @@ mod imp {
                 nav: adw::NavigationView::new(),
                 saved_list: gtk::ListBox::new(),
                 recent_list: gtk::ListBox::new(),
+                continue_btn: gtk::Button::with_label("Continue"),
+                continue_hint: gtk::Label::new(None),
+                add_folders_btn: gtk::Button::with_label("Add Folders…"),
+                restoring_last: Cell::new(false),
                 folder_list: gtk::ListBox::new(),
                 excludes_status: gtk::Label::new(None),
                 exclude_entry: gtk::Entry::new(),
@@ -203,8 +224,18 @@ mod imp {
                 compare_area: gtk::DrawingArea::new(),
                 compare_handle: gtk::Box::new(gtk::Orientation::Vertical, 0),
                 compare_frac: Cell::new(0.5),
+                compare_zoom: Cell::new(1.0),
+                compare_pan_x: Cell::new(0.0),
+                compare_pan_y: Cell::new(0.0),
+                compare_drag_pan: Cell::new(false),
+                compare_pan_at_drag: Cell::new((0.0, 0.0)),
+                compare_zoom_label: gtk::Label::new(Some("Fit")),
                 compare_pixbuf_kept: RefCell::new(None),
                 compare_pixbuf_other: RefCell::new(None),
+                // EXPERIMENT: compare diff — on by default so the tint is visible; uncheck to revert the view.
+                compare_diff_toggle: gtk::ToggleButton::with_label("Outline differences"),
+                compare_diff_cache: RefCell::new(None),
+                compare_diff_held: Cell::new(false),
                 compare_left_name: gtk::Label::new(None),
                 compare_left_path: gtk::Label::new(None),
                 compare_left_dims: gtk::Label::new(None),
@@ -281,12 +312,27 @@ mod imp {
             self.compare_area.set_vexpand(true);
             self.compare_area.set_content_width(640);
             self.compare_area.set_content_height(420);
+            // EXPERIMENT: compare diff
+            self.compare_diff_toggle.set_active(true);
+            self.compare_diff_toggle.add_css_class("pill");
+            self.compare_diff_toggle.set_valign(gtk::Align::Center);
+            self.compare_diff_toggle.set_margin_start(12);
+            self.compare_diff_toggle.set_tooltip_text(Some(
+                "Draw a translucent line around pixels that don't match. Press and hold the photo to hide it.",
+            ));
             self.compare_handle.set_size_request(28, -1);
             self.compare_handle.set_halign(gtk::Align::Start);
             self.compare_handle.set_valign(gtk::Align::Fill);
             self.compare_handle.set_hexpand(false);
             self.compare_handle.set_vexpand(true);
             self.compare_handle.set_cursor_from_name(Some("col-resize"));
+            self.compare_overlay.set_focusable(true);
+            self.compare_overlay.set_focus_on_click(true);
+            self.compare_zoom_label.add_css_class("heading");
+            self.compare_zoom_label.set_width_chars(5);
+            self.compare_zoom_label.set_xalign(0.5);
+            self.compare_zoom_label
+                .set_tooltip_text(Some("Fit, or magnification against actual size"));
             let provider = gtk::CssProvider::new();
             // DECISION: single-tone wipe + soft cast shadow to the right only
             // (matches viewport inset shadows drawn in cairo). Fixed square knob
@@ -374,6 +420,8 @@ mod imp {
             handle_inner.add_overlay(&knob);
             self.compare_handle.append(&handle_inner);
 
+            obj.restore_last_session();
+
             let welcome = obj.build_welcome_page();
             let setup = obj.build_setup_page();
             let scanning = obj.build_scanning_page();
@@ -393,9 +441,27 @@ mod imp {
             obj.set_content(Some(&self.toast_overlay));
 
             obj.wire_signals();
+            obj.refresh_folder_list();
+            obj.refresh_excludes_status();
+            obj.refresh_continue();
             obj.refresh_saved_sessions();
             obj.refresh_recent();
             obj.add_actions();
+            let win = obj.clone();
+            obj.connect_close_request(move |_| {
+                win.persist_last_session();
+                glib::Propagation::Proceed
+            });
+            let win = obj.clone();
+            self.nav.connect_popped(move |nav, _| {
+                let on_welcome = nav
+                    .visible_page()
+                    .and_then(|page| page.tag())
+                    .is_some_and(|tag| tag == "welcome");
+                if on_welcome {
+                    win.refresh_continue();
+                }
+            });
         }
     }
 
@@ -425,7 +491,7 @@ impl WinnowWindow {
         let win = self.clone();
         let new_scan = gio::SimpleAction::new("new-scan", None);
         new_scan.connect_activate(move |_, _| {
-            win.open_new_scan_setup();
+            win.open_setup();
         });
         self.add_action(&new_scan);
 
@@ -531,6 +597,7 @@ impl WinnowWindow {
             win.imp().setup_similarity_box.set_visible(btn.is_active());
             if btn.is_active() {
                 win.imp().session.borrow_mut().mode = ScanMode::Similar;
+                win.persist_last_session();
             }
         });
         let win = self.clone();
@@ -538,6 +605,7 @@ impl WinnowWindow {
             if btn.is_active() {
                 win.imp().session.borrow_mut().mode = ScanMode::Identical;
                 win.imp().setup_similarity_box.set_visible(false);
+                win.persist_last_session();
             }
         });
 
@@ -547,7 +615,17 @@ impl WinnowWindow {
                 let tier = crate::similar_scan::tier_from_scale(scale.value());
                 win.imp().setup_similarity_label.set_text(tier.label());
                 win.imp().session.borrow_mut().similar_threshold = tier.radius();
+                win.persist_last_session();
             });
+        let win = self.clone();
+        imp.min_size_spin
+            .connect_value_changed(move |_| win.persist_last_session());
+        let win = self.clone();
+        imp.hidden_switch
+            .connect_active_notify(move |_| win.persist_last_session());
+        let win = self.clone();
+        imp.cross_fs_switch
+            .connect_active_notify(move |_| win.persist_last_session());
 
         let win = self.clone();
         imp.similar_scale.connect_value_changed(move |scale| {
@@ -575,6 +653,13 @@ impl WinnowWindow {
         imp.similar_compare_btn
             .connect_clicked(move |_| win.open_similar_compare());
 
+        // EXPERIMENT: compare diff
+        let win = self.clone();
+        imp.compare_diff_toggle.connect_toggled(move |_| {
+            win.imp().compare_diff_cache.borrow_mut().take();
+            win.imp().compare_area.queue_draw();
+        });
+
         let win = self.clone();
         imp.compare_left_trash.connect_toggled(move |btn| {
             win.on_compare_trash_toggled(true, btn.is_active());
@@ -592,18 +677,54 @@ impl WinnowWindow {
         let drag = gtk::GestureDrag::new();
         drag.set_button(1);
         let win = self.clone();
-        drag.connect_drag_begin(move |_, x, _| {
-            win.set_compare_frac_from_x(x);
+        drag.connect_drag_begin(move |_, x, _y| {
+            win.begin_compare_drag(x);
         });
         let win = self.clone();
         drag.connect_drag_update(move |g, _, _| {
-            if let Some((x, _)) = g.offset() {
-                if let Some((sx, _)) = g.start_point() {
-                    win.set_compare_frac_from_x(sx + x);
-                }
-            }
+            win.update_compare_drag(g);
+        });
+        let win = self.clone();
+        drag.connect_drag_end(move |_, _, _| {
+            win.set_compare_diff_held(false);
+        });
+        // Press hides the outline immediately. Drag keeps its own threshold for pan and wipe.
+        drag.set_exclusive(false);
+        let press = gtk::GestureClick::new();
+        press.set_button(1);
+        press.set_exclusive(false);
+        press.group_with(&drag);
+        let win = self.clone();
+        press.connect_pressed(move |_, _, _, _| {
+            win.set_compare_diff_held(true);
+        });
+        let win = self.clone();
+        press.connect_released(move |_, _, _, _| {
+            win.set_compare_diff_held(false);
+        });
+        let win = self.clone();
+        press.connect_unpaired_release(move |_, _, _, _, _| {
+            win.set_compare_diff_held(false);
+        });
+        let win = self.clone();
+        press.connect_cancel(move |_, _| {
+            win.set_compare_diff_held(false);
         });
         imp.compare_overlay.add_controller(drag);
+        imp.compare_overlay.add_controller(press);
+
+        let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+        let win = self.clone();
+        scroll.connect_scroll(move |controller, _dx, dy| {
+            win.zoom_compare_by_scroll(controller, dy);
+            glib::Propagation::Stop
+        });
+        imp.compare_overlay.add_controller(scroll);
+
+        let keys = gtk::EventControllerKey::new();
+        let win = self.clone();
+        keys.connect_key_pressed(move |_, key, _, _| win.pan_compare_key(key));
+        imp.compare_overlay.add_controller(keys);
 
         let win = self.clone();
         imp.compare_overlay.connect_realize(move |_| {
@@ -613,6 +734,7 @@ impl WinnowWindow {
         imp.compare_overlay
             .connect_notify_local(Some("width"), move |_, _| {
                 win.layout_compare_handle();
+                win.clamp_compare_view();
             });
 
         // Any pop off Compare (back button, gesture, etc.) must refresh Trash ticks on the grid.
@@ -655,10 +777,11 @@ impl WinnowWindow {
         col.set_margin_start(24);
         col.set_margin_end(24);
 
-        // Compact hero — avoid AdwStatusPage here; its large missing-icon
-        // placeholder looked broken when edit-find-symbolic is unavailable.
         let hero = gtk::Box::new(gtk::Orientation::Vertical, 10);
         hero.set_halign(gtk::Align::Center);
+        let mark = gtk::Image::from_icon_name("io.github.sk_palani.Winnow");
+        mark.set_pixel_size(96);
+        mark.set_accessible_role(gtk::AccessibleRole::Presentation);
         let title = gtk::Label::new(Some("Find Duplicate Files"));
         title.add_css_class("title-1");
         title.set_wrap(true);
@@ -671,20 +794,35 @@ impl WinnowWindow {
         blurb.set_wrap(true);
         blurb.set_justify(gtk::Justification::Center);
         blurb.set_max_width_chars(48);
-        let add = gtk::Button::with_label("Add Folders…");
-        add.add_css_class("pill");
-        add.add_css_class("suggested-action");
-        add.set_halign(gtk::Align::Center);
-        add.set_margin_top(8);
+        imp.continue_btn.add_css_class("pill");
+        imp.continue_btn.set_halign(gtk::Align::Center);
+        imp.continue_btn.set_margin_top(8);
+        imp.continue_btn
+            .set_tooltip_text(Some("Open the last folders and scan settings"));
         let win = self.clone();
-        add.connect_clicked(move |_| {
-            win.open_new_scan_setup();
+        imp.continue_btn.connect_clicked(move |_| win.open_setup());
+        imp.continue_hint.add_css_class("dim-label");
+        imp.continue_hint.set_halign(gtk::Align::Center);
+        imp.continue_hint.set_justify(gtk::Justification::Center);
+        imp.continue_hint.set_wrap(true);
+        imp.continue_hint.set_max_width_chars(48);
+
+        imp.add_folders_btn.add_css_class("pill");
+        imp.add_folders_btn.add_css_class("suggested-action");
+        imp.add_folders_btn.set_halign(gtk::Align::Center);
+        imp.add_folders_btn.set_margin_top(8);
+        let win = self.clone();
+        imp.add_folders_btn.connect_clicked(move |_| {
+            win.open_setup();
             // Same label as the setup header action — open the picker immediately.
             win.pick_folders();
         });
+        hero.append(&mark);
         hero.append(&title);
         hero.append(&blurb);
-        hero.append(&add);
+        hero.append(&imp.continue_btn);
+        hero.append(&imp.continue_hint);
+        hero.append(&imp.add_folders_btn);
 
         let saved_label = gtk::Label::new(Some("Saved Sessions"));
         saved_label.add_css_class("heading");
@@ -1127,7 +1265,7 @@ impl WinnowWindow {
         new_scan_empty.add_css_class("pill");
         let win = self.clone();
         new_scan_empty.connect_clicked(move |_| {
-            win.open_new_scan_setup();
+            win.open_setup();
         });
         empty_actions.append(&home_empty);
         empty_actions.append(&new_scan_empty);
@@ -1293,7 +1431,7 @@ impl WinnowWindow {
         new_scan_empty.add_css_class("pill");
         let win = self.clone();
         new_scan_empty.connect_clicked(move |_| {
-            win.open_new_scan_setup();
+            win.open_setup();
         });
         empty_actions.append(&home_empty);
         empty_actions.append(&new_scan_empty);
@@ -1398,13 +1536,14 @@ impl WinnowWindow {
         trash_row.append(&imp.compare_right_trash);
 
         let hint = gtk::Label::new(Some(
-            "Drag to wipe. Click a filename to Preview. Use Select for Trash on a side you want to remove. If a side says “Kept — cannot trash”, that photo is protected.",
+            "Scroll to zoom. At 100%, drag or press the arrow keys to pan across the photo. Drag the bar to wipe — at Fit, drag anywhere to wipe. Outline differences draws a line around changes. Press and hold the photo to hide that line. Click a filename to Preview.",
         ));
         hint.add_css_class("dim-label");
         hint.set_halign(gtk::Align::Start);
         hint.set_wrap(true);
 
         col.append(&imp.compare_overlay);
+        col.append(&self.build_compare_zoom_row());
         col.append(&labels);
         col.append(&trash_row);
         col.append(&hint);
@@ -1476,20 +1615,110 @@ impl WinnowWindow {
         self.refresh_excludes_status();
         self.refresh_folder_list();
         imp.nav.push_by_tag("setup");
+        self.persist_last_session();
         // No toast — it covered Start Scan at the bottom of the page.
     }
 
-    /// New Scan / Add Folders: always start on Identical (saved sessions restore their own mode).
-    fn open_new_scan_setup(&self) {
-        {
-            let mut session = self.imp().session.borrow_mut();
-            session.active_saved_id = None;
-            session.active_saved_name = None;
-        }
-        self.apply_mode_to_setup_widgets(ScanMode::Identical, SimilarityTier::VerySimilar.radius());
-        self.imp().nav.push_by_tag("setup");
+    /// Setup keeps the folders and options already loaded (last run, or a saved session).
+    fn open_setup(&self) {
+        let imp = self.imp();
+        imp.nav.push_by_tag("setup");
         self.refresh_folder_list();
         self.refresh_excludes_status();
+    }
+
+    fn restore_last_session(&self) {
+        let imp = self.imp();
+        let loaded = match imp.session.borrow().last.load() {
+            Ok(session) => session,
+            Err(err) => {
+                tracing::warn!("could not read last session: {err}");
+                None
+            }
+        };
+        let Some(last) = loaded else {
+            return;
+        };
+        imp.restoring_last.set(true);
+        {
+            let mut session = imp.session.borrow_mut();
+            session.apply_last(&last);
+            for root in &mut session.roots {
+                root.path = crate::paths::prefer_host_path(&root.path);
+            }
+        }
+        let (min_size, hidden, cross, mode, threshold, excludes) = {
+            let session = imp.session.borrow();
+            (
+                session.min_size,
+                session.include_hidden,
+                session.cross_filesystems,
+                session.mode,
+                session.similar_threshold,
+                session.excludes.clone(),
+            )
+        };
+        *imp.exclude_patterns.borrow_mut() = excludes;
+        imp.min_size_spin.set_value(min_size as f64);
+        imp.hidden_switch.set_active(hidden);
+        imp.cross_fs_switch.set_active(cross);
+        self.apply_mode_to_setup_widgets(mode, threshold);
+        imp.restoring_last.set(false);
+    }
+
+    fn sync_setup_into_session(&self) {
+        let imp = self.imp();
+        let mut session = imp.session.borrow_mut();
+        session.min_size = imp.min_size_spin.value() as u64;
+        session.include_hidden = imp.hidden_switch.is_active();
+        session.cross_filesystems = imp.cross_fs_switch.is_active();
+        session.similar_threshold =
+            crate::similar_scan::tier_from_scale(imp.setup_similarity_scale.value()).radius();
+        session.mode = if imp.similar_radio.is_active() {
+            ScanMode::Similar
+        } else {
+            ScanMode::Identical
+        };
+        session.excludes = imp.exclude_patterns.borrow().clone();
+    }
+
+    fn persist_last_session(&self) {
+        if self.imp().restoring_last.get() {
+            return;
+        }
+        self.sync_setup_into_session();
+        let snapshot = self.imp().session.borrow().last_snapshot();
+        if let Err(err) = self.imp().session.borrow().last.save(&snapshot) {
+            tracing::warn!("could not save last session: {err}");
+        }
+    }
+
+    fn refresh_continue(&self) {
+        let imp = self.imp();
+        let (label, has_folders) = {
+            let session = imp.session.borrow();
+            if session.roots.is_empty() {
+                (String::new(), false)
+            } else {
+                let mode = match session.mode {
+                    ScanMode::Identical => "Identical files".to_string(),
+                    ScanMode::Similar => SimilarityTier::from_radius(session.similar_threshold)
+                        .label()
+                        .to_string(),
+                };
+                (format!("{} · {mode}", session.roots_label()), true)
+            }
+        };
+        imp.continue_btn.set_visible(has_folders);
+        imp.continue_hint.set_visible(has_folders);
+        imp.continue_hint.set_text(&label);
+        if has_folders {
+            imp.continue_btn.add_css_class("suggested-action");
+            imp.add_folders_btn.remove_css_class("suggested-action");
+        } else {
+            imp.continue_btn.remove_css_class("suggested-action");
+            imp.add_folders_btn.add_css_class("suggested-action");
+        }
     }
 
     fn apply_mode_to_setup_widgets(&self, mode: ScanMode, similar_threshold: u32) {
@@ -1604,6 +1833,7 @@ impl WinnowWindow {
                     session.active_saved_name = Some(saved.name.clone());
                 }
                 self.refresh_saved_sessions();
+                self.persist_last_session();
                 self.toast(&format!("Saved “{}”", saved.name));
             }
             Err(e) => self.toast(&e.to_string()),
@@ -1773,6 +2003,7 @@ impl WinnowWindow {
                 if let Some(r) = win.imp().session.borrow_mut().roots.get_mut(idx) {
                     r.role = role;
                 }
+                win.persist_last_session();
             });
             row.add_suffix(&combo);
             let remove = gtk::Button::from_icon_name("user-trash-symbolic");
@@ -1787,6 +2018,7 @@ impl WinnowWindow {
                 }
                 drop(session);
                 win.refresh_folder_list();
+                win.persist_last_session();
             });
             row.add_suffix(&remove);
             imp.folder_list.append(&row);
@@ -1804,6 +2036,7 @@ impl WinnowWindow {
                 .push(pattern.to_string());
             drop(patterns);
             self.refresh_excludes_status();
+            self.persist_last_session();
             self.toast(&format!("Excluding {pattern}"));
         }
     }
@@ -1865,6 +2098,9 @@ impl WinnowWindow {
                 }
             }
             win.refresh_folder_list();
+            if added > 0 {
+                win.persist_last_session();
+            }
             if added == 0 {
                 if skipped_dup > 0 {
                     win.toast("Those folders are already in this scan");
@@ -1899,7 +2135,9 @@ impl WinnowWindow {
         }
         let extra = imp.exclude_entry.text();
         if !extra.is_empty() {
-            session.excludes.push(extra.to_string());
+            let pattern = extra.to_string();
+            session.excludes.push(pattern.clone());
+            imp.exclude_patterns.borrow_mut().push(pattern);
             imp.exclude_entry.set_text("");
         }
         session.groups.clear();
@@ -1918,6 +2156,7 @@ impl WinnowWindow {
             let roots: Vec<_> = session.roots.iter().map(|r| r.path.clone()).collect();
             let threshold = session.similar_threshold;
             drop(session);
+            self.persist_last_session();
             self.begin_similar_scan(roots, threshold);
             return;
         }
@@ -1933,6 +2172,7 @@ impl WinnowWindow {
         let (handle, rx) = Scanner::start(config);
         session.handle = Some(handle);
         drop(session);
+        self.persist_last_session();
 
         imp.scan_status.set_text("Finding files…");
         imp.scan_file.set_text("");
@@ -3495,6 +3735,13 @@ impl WinnowWindow {
         *imp.compare_paths.borrow_mut() = Some((left, right));
         *imp.compare_indexes.borrow_mut() = Some((left_i, right_i));
         imp.compare_frac.set(0.5);
+        imp.compare_zoom.set(1.0);
+        imp.compare_pan_x.set(0.0);
+        imp.compare_pan_y.set(0.0);
+        self.refresh_compare_zoom_label();
+        // EXPERIMENT: compare diff
+        imp.compare_diff_held.set(false);
+        imp.compare_diff_cache.borrow_mut().take();
         imp.nav.push_by_tag("similar-compare");
         imp.compare_area.queue_draw();
         self.layout_compare_handle();
@@ -3508,6 +3755,221 @@ impl WinnowWindow {
         };
         let path = if left { l } else { r };
         crate::preview::show_preview(self, &path);
+    }
+
+    fn build_compare_zoom_row(&self) -> gtk::Box {
+        let imp = self.imp();
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        row.set_halign(gtk::Align::Start);
+
+        let zoom_out = compare_icon_button("zoom-out-symbolic", "Zoom out");
+        let win = self.clone();
+        zoom_out.connect_clicked(move |_| win.zoom_compare_step(1.0 / 1.25));
+
+        let zoom_in = compare_icon_button("zoom-in-symbolic", "Zoom in");
+        let win = self.clone();
+        zoom_in.connect_clicked(move |_| win.zoom_compare_step(1.25));
+
+        let fit = gtk::Button::with_label("Fit");
+        fit.set_tooltip_text(Some("Fit the photo in the view"));
+        let win = self.clone();
+        fit.connect_clicked(move |_| win.set_compare_zoom(1.0));
+
+        let actual = gtk::Button::with_label("100%");
+        actual.set_tooltip_text(Some(
+            "Actual size. Drag or use arrow keys to pan across the photo",
+        ));
+        let win = self.clone();
+        actual.connect_clicked(move |_| win.set_compare_actual_size());
+
+        row.append(&zoom_out);
+        row.append(&imp.compare_zoom_label);
+        row.append(&zoom_in);
+        row.append(&fit);
+        row.append(&actual);
+        // EXPERIMENT: compare diff — pill sits with the zoom controls.
+        row.append(&imp.compare_diff_toggle);
+        row
+    }
+
+    fn compare_view_size(&self) -> (f64, f64) {
+        let area = &self.imp().compare_area;
+        (
+            f64::from(area.width().max(1)),
+            f64::from(area.height().max(1)),
+        )
+    }
+
+    /// Zoom multiplier for one source pixel per screen pixel, from the left photo.
+    fn compare_actual_zoom(&self) -> f64 {
+        let (width, height) = self.compare_view_size();
+        let Some(pixbuf) = self.imp().compare_pixbuf_kept.borrow().clone() else {
+            return 1.0;
+        };
+        let cover = crate::compare_view::cover_scale(
+            f64::from(pixbuf.width()),
+            f64::from(pixbuf.height()),
+            width,
+            height,
+        );
+        crate::compare_view::zoom_for_actual_pixels(cover)
+    }
+
+    fn set_compare_zoom(&self, zoom: f64) {
+        let (width, height) = self.compare_view_size();
+        let imp = self.imp();
+        let old = imp.compare_zoom.get();
+        let actual = self.compare_actual_zoom();
+        let new = crate::compare_view::clamp_zoom(zoom, actual);
+        let pan_x = crate::compare_view::pan_for_zoom(
+            old,
+            new,
+            width / 2.0,
+            width / 2.0,
+            imp.compare_pan_x.get(),
+        );
+        let pan_y = crate::compare_view::pan_for_zoom(
+            old,
+            new,
+            height / 2.0,
+            height / 2.0,
+            imp.compare_pan_y.get(),
+        );
+        self.apply_compare_view(new, pan_x, pan_y);
+    }
+
+    fn set_compare_actual_size(&self) {
+        let actual = self.compare_actual_zoom();
+        self.set_compare_zoom(actual);
+    }
+
+    fn zoom_compare_step(&self, factor: f64) {
+        let old = self.imp().compare_zoom.get();
+        self.set_compare_zoom(old * factor);
+    }
+
+    fn zoom_compare_by_scroll(&self, controller: &gtk::EventControllerScroll, dy: f64) {
+        if dy.abs() < f64::EPSILON {
+            return;
+        }
+        let (width, height) = self.compare_view_size();
+        let (cursor_x, cursor_y) =
+            compare_pointer(controller).unwrap_or((width / 2.0, height / 2.0));
+        let imp = self.imp();
+        let old = imp.compare_zoom.get();
+        let actual = self.compare_actual_zoom();
+        let factor = if dy > 0.0 { 1.0 / 1.1 } else { 1.1 };
+        let new = crate::compare_view::clamp_zoom(old * factor, actual);
+        let pan_x = crate::compare_view::pan_for_zoom(
+            old,
+            new,
+            cursor_x,
+            width / 2.0,
+            imp.compare_pan_x.get(),
+        );
+        let pan_y = crate::compare_view::pan_for_zoom(
+            old,
+            new,
+            cursor_y,
+            height / 2.0,
+            imp.compare_pan_y.get(),
+        );
+        self.apply_compare_view(new, pan_x, pan_y);
+    }
+
+    fn begin_compare_drag(&self, x: f64) {
+        self.set_compare_diff_held(true);
+        let imp = self.imp();
+        let width = self.compare_view_size().0;
+        let split = imp.compare_frac.get() * width;
+        let on_bar = (x - split).abs() <= 18.0;
+        let zoomed = imp.compare_zoom.get() > 1.02;
+        if on_bar || !zoomed {
+            imp.compare_drag_pan.set(false);
+            self.set_compare_frac_from_x(x);
+        } else {
+            imp.compare_drag_pan.set(true);
+            imp.compare_pan_at_drag
+                .set((imp.compare_pan_x.get(), imp.compare_pan_y.get()));
+        }
+    }
+
+    fn update_compare_drag(&self, gesture: &gtk::GestureDrag) {
+        let Some((dx, dy)) = gesture.offset() else {
+            return;
+        };
+        let imp = self.imp();
+        if imp.compare_drag_pan.get() {
+            let (ox, oy) = imp.compare_pan_at_drag.get();
+            self.apply_compare_view(imp.compare_zoom.get(), ox + dx, oy + dy);
+        } else if let Some((sx, _)) = gesture.start_point() {
+            self.set_compare_frac_from_x(sx + dx);
+        }
+    }
+
+    fn pan_compare_key(&self, key: gtk::gdk::Key) -> glib::Propagation {
+        let step = 72.0;
+        let (dx, dy) = match key {
+            gtk::gdk::Key::Left => (step, 0.0),
+            gtk::gdk::Key::Right => (-step, 0.0),
+            gtk::gdk::Key::Up => (0.0, step),
+            gtk::gdk::Key::Down => (0.0, -step),
+            _ => return glib::Propagation::Proceed,
+        };
+        let imp = self.imp();
+        if imp.compare_zoom.get() <= 1.02 {
+            return glib::Propagation::Proceed;
+        }
+        self.apply_compare_view(
+            imp.compare_zoom.get(),
+            imp.compare_pan_x.get() + dx,
+            imp.compare_pan_y.get() + dy,
+        );
+        glib::Propagation::Stop
+    }
+
+    fn clamp_compare_view(&self) {
+        let imp = self.imp();
+        self.apply_compare_view(
+            imp.compare_zoom.get(),
+            imp.compare_pan_x.get(),
+            imp.compare_pan_y.get(),
+        );
+    }
+
+    fn apply_compare_view(&self, zoom: f64, pan_x: f64, pan_y: f64) {
+        let (width, height) = self.compare_view_size();
+        let actual = self.compare_actual_zoom();
+        let zoom = crate::compare_view::clamp_zoom(zoom, actual);
+        let pan_x = crate::compare_view::clamp_pan(pan_x, width, zoom);
+        let pan_y = crate::compare_view::clamp_pan(pan_y, height, zoom);
+        let imp = self.imp();
+        let changed = (imp.compare_zoom.get() - zoom).abs() > f64::EPSILON
+            || (imp.compare_pan_x.get() - pan_x).abs() > 0.5
+            || (imp.compare_pan_y.get() - pan_y).abs() > 0.5;
+        imp.compare_zoom.set(zoom);
+        imp.compare_pan_x.set(pan_x);
+        imp.compare_pan_y.set(pan_y);
+        self.refresh_compare_zoom_label();
+        if changed {
+            imp.compare_area.queue_draw();
+        }
+    }
+
+    fn refresh_compare_zoom_label(&self) {
+        let imp = self.imp();
+        let actual = self.compare_actual_zoom();
+        imp.compare_zoom_label
+            .set_text(&crate::compare_view::zoom_label(
+                imp.compare_zoom.get(),
+                actual,
+            ));
+        let cursor = if imp.compare_zoom.get() > 1.02 {
+            "grab"
+        } else {
+            "default"
+        };
+        imp.compare_area.set_cursor_from_name(Some(cursor));
     }
 
     fn set_compare_frac_from_x(&self, x: f64) {
@@ -3538,6 +4000,9 @@ impl WinnowWindow {
         let kept = imp.compare_pixbuf_kept.borrow().clone();
         let other = imp.compare_pixbuf_other.borrow().clone();
         let frac = imp.compare_frac.get();
+        let zoom = imp.compare_zoom.get();
+        let pan_x = imp.compare_pan_x.get();
+        let pan_y = imp.compare_pan_y.get();
         let split = (f64::from(width) * frac).round();
         let w = f64::from(width);
         let h = f64::from(height);
@@ -3550,14 +4015,21 @@ impl WinnowWindow {
 
         // Full “other” under, then kept clipped to the left of the wipe.
         if let Some(pb) = other.as_ref() {
-            paint_pixbuf_cover(cr, pb, width, height);
+            paint_pixbuf_cover(cr, pb, width, height, zoom, pan_x, pan_y);
         }
         if let Some(pb) = kept.as_ref() {
             cr.save().ok();
             cr.rectangle(0.0, 0.0, split, h);
             cr.clip();
-            paint_pixbuf_cover(cr, pb, width, height);
+            paint_pixbuf_cover(cr, pb, width, height, zoom, pan_x, pan_y);
             cr.restore().ok();
+        }
+
+        // EXPERIMENT: compare diff — outline on top of the wipe. Hold hides it.
+        if imp.compare_diff_toggle.is_active() && !imp.compare_diff_held.get() {
+            if let Some(overlay) = self.difference_overlay(width, height) {
+                paint_pixbuf_fill(cr, &overlay, width, height, zoom, pan_x, pan_y);
+            }
         }
 
         // Inset edge shadows (same soft cast as the wipe — into the view).
@@ -3573,6 +4045,31 @@ impl WinnowWindow {
         cr.line_to(split, h);
         let _ = cr.stroke();
         cr.restore().ok();
+    }
+
+    /// EXPERIMENT: compare diff. Hide the outline while the pointer is held down.
+    fn set_compare_diff_held(&self, held: bool) {
+        let imp = self.imp();
+        if imp.compare_diff_held.get() == held {
+            return;
+        }
+        imp.compare_diff_held.set(held);
+        imp.compare_area.queue_draw();
+    }
+
+    /// EXPERIMENT: compare diff. Cached per widget size; cleared when the photos change.
+    fn difference_overlay(&self, width: i32, height: i32) -> Option<gtk::gdk_pixbuf::Pixbuf> {
+        let imp = self.imp();
+        if let Some((cached_w, cached_h, pixbuf)) = imp.compare_diff_cache.borrow().as_ref() {
+            if *cached_w == width && *cached_h == height {
+                return Some(pixbuf.clone());
+            }
+        }
+        let kept = imp.compare_pixbuf_kept.borrow().clone()?;
+        let other = imp.compare_pixbuf_other.borrow().clone()?;
+        let pixbuf = crate::compare_diff::difference_overlay(&kept, &other, width, height)?;
+        *imp.compare_diff_cache.borrow_mut() = Some((width, height, pixbuf.clone()));
+        Some(pixbuf)
     }
 
     fn refresh_similar_grid(&self) {
@@ -4343,12 +4840,15 @@ fn rewrite_group_paths(groups: &mut [winnow_core::DuplicateGroup]) {
     }
 }
 
-/// Paint `pixbuf` with cover fit into `width`×`height` (centred crop).
+/// Paint `pixbuf` with cover fit, then the Compare zoom and pan.
 fn paint_pixbuf_cover(
     cr: &gtk::cairo::Context,
     pixbuf: &gtk::gdk_pixbuf::Pixbuf,
     width: i32,
     height: i32,
+    zoom: f64,
+    pan_x: f64,
+    pan_y: f64,
 ) {
     use gtk::gdk::prelude::GdkCairoContextExt;
 
@@ -4357,15 +4857,62 @@ fn paint_pixbuf_cover(
     if pw <= 0.0 || ph <= 0.0 || width <= 0 || height <= 0 {
         return;
     }
-    let scale = (f64::from(width) / pw).max(f64::from(height) / ph);
+    let scale = (f64::from(width) / pw).max(f64::from(height) / ph) * zoom;
     let dw = pw * scale;
     let dh = ph * scale;
-    let x = (f64::from(width) - dw) / 2.0;
-    let y = (f64::from(height) - dh) / 2.0;
+    let x = (f64::from(width) - dw) / 2.0 + pan_x;
+    let y = (f64::from(height) - dh) / 2.0 + pan_y;
     cr.save().ok();
     cr.translate(x, y);
     cr.scale(scale, scale);
     cr.set_source_pixbuf(pixbuf, 0.0, 0.0);
     let _ = cr.paint();
     cr.restore().ok();
+}
+
+/// EXPERIMENT: compare diff — the overlay is the fit-view tint; zoom and pan match the photos.
+fn paint_pixbuf_fill(
+    cr: &gtk::cairo::Context,
+    pixbuf: &gtk::gdk_pixbuf::Pixbuf,
+    width: i32,
+    height: i32,
+    zoom: f64,
+    pan_x: f64,
+    pan_y: f64,
+) {
+    use gtk::gdk::prelude::GdkCairoContextExt;
+
+    let pw = f64::from(pixbuf.width());
+    let ph = f64::from(pixbuf.height());
+    if pw <= 0.0 || ph <= 0.0 || width <= 0 || height <= 0 {
+        return;
+    }
+    let sx = f64::from(width) / pw * zoom;
+    let sy = f64::from(height) / ph * zoom;
+    let x = (f64::from(width) - pw * sx) / 2.0 + pan_x;
+    let y = (f64::from(height) - ph * sy) / 2.0 + pan_y;
+    cr.save().ok();
+    cr.translate(x, y);
+    cr.scale(sx, sy);
+    cr.set_source_pixbuf(pixbuf, 0.0, 0.0);
+    let _ = cr.paint();
+    cr.restore().ok();
+}
+
+fn compare_icon_button(icon: &str, label: &str) -> gtk::Button {
+    let button = gtk::Button::from_icon_name(icon);
+    button.set_tooltip_text(Some(label));
+    button.update_property(&[gtk::accessible::Property::Label(label)]);
+    button.add_css_class("flat");
+    button
+}
+
+fn compare_pointer(controller: &gtk::EventControllerScroll) -> Option<(f64, f64)> {
+    let widget = controller.widget()?;
+    let (x, y) = controller.current_event()?.position()?;
+    let native = widget.native()?;
+    let local = native
+        .upcast_ref::<gtk::Widget>()
+        .compute_point(&widget, &gtk::graphene::Point::new(x as f32, y as f32))?;
+    Some((f64::from(local.x()), f64::from(local.y())))
 }

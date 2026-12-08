@@ -444,4 +444,33 @@ mod tests {
         assert!(!group.members[0].selected);
         assert!(group.members.iter().skip(1).all(|m| m.selected));
     }
+
+    #[test]
+    fn identical_tier_groups_a_resized_copy_only() {
+        let dir = tempdir().unwrap();
+        let orig_path = dir.path().join("orig.png");
+        let small_path = dir.path().join("small.png");
+        let other_path = dir.path().join("other.png");
+        let orig = RgbImage::from_fn(160, 120, |x, y| {
+            let band = ((x * 8 / 160) + (y * 6 / 120)) % 3;
+            match band {
+                0 => Rgb([40, 120, 200]),
+                1 => Rgb([220, 180, 40]),
+                _ => Rgb([30, 30, 35]),
+            }
+        });
+        orig.save(&orig_path).unwrap();
+        image::imageops::resize(&orig, 40, 30, image::imageops::FilterType::Triangle)
+            .save(&small_path)
+            .unwrap();
+        stripes(&other_path, false, 16);
+        let images = vec![
+            hash_image(&orig_path).unwrap(),
+            hash_image(&small_path).unwrap(),
+            hash_image(&other_path).unwrap(),
+        ];
+        let groups = group_similar(&images, SimilarityTier::Identical.radius());
+        assert_eq!(groups.len(), 1, "groups={groups:?}");
+        assert_eq!(groups[0].members.len(), 2);
+    }
 }
