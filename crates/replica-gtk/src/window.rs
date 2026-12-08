@@ -8,11 +8,12 @@ use adw::subclass::prelude::*;
 use gtk::gio;
 use gtk::glib;
 use replica_core::{
-    clear_selection, move_selected_to_folder, replace_with_hard_links, same_disk_for_selection,
-    select_all_but_kept, select_all_but_survivor, selected_count, selected_reclaimable,
-    set_selected, set_similar_kept, set_similar_kept_at, set_similar_selected,
-    set_similar_selected_at, survivor, ActionKind, FolderRole, JournalAction, JournalBatch,
-    ScanConfig, ScanEvent, ScanMode, Scanner, SimilarityTier, Stage,
+    clear_selection, move_selected_to_folder, recreate_path_under, replace_with_hard_links,
+    same_disk_for_selection, select_all_but_kept, select_all_but_survivor, selected_count,
+    selected_reclaimable, set_selected, set_similar_kept, set_similar_kept_at,
+    set_similar_selected, set_similar_selected_at, shared_scan_root, survivor, ActionKind,
+    FolderRole, JournalAction, JournalBatch, ScanConfig, ScanEvent, ScanMode, Scanner,
+    SimilarityTier, Stage,
 };
 
 use crate::group_item::GroupItem;
@@ -23,6 +24,14 @@ use crate::util::{
 };
 
 mod imp {
+    /// Handles for one similar-image tile so selection can update without reloading thumbs.
+    #[derive(Debug)]
+    pub struct SimilarTileWidgets {
+        pub card: gtk::Box,
+        pub badge: gtk::Label,
+        pub check: Option<gtk::CheckButton>,
+    }
+
     use super::*;
 
     #[derive(Debug)]
@@ -77,6 +86,7 @@ mod imp {
         pub similar_scale: gtk::Scale,
         pub similar_flow: gtk::FlowBox,
         pub similar_action_summary: gtk::Label,
+        pub similar_move_folder_row: adw::ActionRow,
         pub similar_trash_btn: gtk::Button,
         pub similar_compare_btn: gtk::Button,
         /// Active group UI vs empty-after-trash (or no matches) state.
@@ -89,8 +99,12 @@ mod imp {
         pub compare_frac: Cell<f64>,
         pub compare_pixbuf_kept: RefCell<Option<gtk::gdk_pixbuf::Pixbuf>>,
         pub compare_pixbuf_other: RefCell<Option<gtk::gdk_pixbuf::Pixbuf>>,
-        pub compare_left_label: gtk::Label,
-        pub compare_right_label: gtk::Label,
+        pub compare_left_name: gtk::Label,
+        pub compare_left_path: gtk::Label,
+        pub compare_left_dims: gtk::Label,
+        pub compare_right_name: gtk::Label,
+        pub compare_right_path: gtk::Label,
+        pub compare_right_dims: gtk::Label,
         pub compare_paths: RefCell<Option<(std::path::PathBuf, std::path::PathBuf)>>,
         /// Member indexes currently shown in Compare (left, right).
         pub compare_indexes: RefCell<Option<(usize, usize)>>,
@@ -100,6 +114,10 @@ mod imp {
         /// Up to two member indexes in the current group for the Compare wipe.
         /// Indexes (not paths) so identical filenames/paths cannot select multiple tiles.
         pub compare_selection: RefCell<Vec<usize>>,
+        /// Deferred single-click Compare toggle so double-click can open Preview first.
+        pub pending_compare: RefCell<Option<glib::SourceId>>,
+        /// Live tile widgets for the current similar group (avoid full rebuild on click).
+        pub similar_tiles: RefCell<Vec<SimilarTileWidgets>>,
     }
 
     impl Default for ReplicaWindow {
@@ -176,6 +194,7 @@ mod imp {
                 similar_scale,
                 similar_flow: gtk::FlowBox::new(),
                 similar_action_summary: gtk::Label::new(None),
+                similar_move_folder_row: adw::ActionRow::new(),
                 similar_trash_btn: gtk::Button::with_label("Move to Trash"),
                 similar_compare_btn: gtk::Button::with_label("Compare"),
                 similar_detail_stack: gtk::Stack::new(),
@@ -186,14 +205,20 @@ mod imp {
                 compare_frac: Cell::new(0.5),
                 compare_pixbuf_kept: RefCell::new(None),
                 compare_pixbuf_other: RefCell::new(None),
-                compare_left_label: gtk::Label::new(None),
-                compare_right_label: gtk::Label::new(None),
+                compare_left_name: gtk::Label::new(None),
+                compare_left_path: gtk::Label::new(None),
+                compare_left_dims: gtk::Label::new(None),
+                compare_right_name: gtk::Label::new(None),
+                compare_right_path: gtk::Label::new(None),
+                compare_right_dims: gtk::Label::new(None),
                 compare_paths: RefCell::new(None),
                 compare_indexes: RefCell::new(None),
                 compare_left_trash: gtk::CheckButton::with_label("Select for Trash"),
                 compare_right_trash: gtk::CheckButton::with_label("Select for Trash"),
                 suppress_compare_trash: Cell::new(false),
                 compare_selection: RefCell::new(Vec::new()),
+                pending_compare: RefCell::new(None),
+                similar_tiles: RefCell::new(Vec::new()),
             }
         }
     }
@@ -227,6 +252,8 @@ mod imp {
             self.hardlink_row.set_activatable(true);
             self.move_folder_row.set_title("Move to a Folder…");
             self.move_folder_row.set_activatable(true);
+            self.similar_move_folder_row.set_title("Move to a Folder…");
+            self.similar_move_folder_row.set_activatable(true);
             self.trash_btn.add_css_class("destructive-action");
             self.similar_trash_btn.add_css_class("destructive-action");
             self.similar_compare_btn.add_css_class("suggested-action");
@@ -247,6 +274,9 @@ mod imp {
             self.compare_overlay.set_vexpand(true);
             self.compare_overlay.set_size_request(-1, 420);
             self.compare_overlay.add_css_class("card");
+            self.compare_overlay
+                .add_css_class("replica-compare-viewport");
+            self.compare_overlay.set_overflow(gtk::Overflow::Hidden);
             self.compare_area.set_hexpand(true);
             self.compare_area.set_vexpand(true);
             self.compare_area.set_content_width(640);
@@ -258,25 +288,35 @@ mod imp {
             self.compare_handle.set_vexpand(true);
             self.compare_handle.set_cursor_from_name(Some("col-resize"));
             let provider = gtk::CssProvider::new();
-            // DECISION: dual-tone handle (fg rim + mixed gray core) instead of
-            // sampling the image for a true negative — readable on light and dark photos.
+            // DECISION: single-tone wipe + soft cast shadow to the right only
+            // (matches viewport inset shadows drawn in cairo). Fixed square knob
+            // so border-radius yields a true circle. overflow:hidden clips CSS
+            // outer shadows, so viewport depth is painted inset instead.
+            // Viewport corners: 12px = Adwaita .card / window radius.
             provider.load_from_string(
-                ".replica-compare-handle { \
-                    background: mix(@window_fg_color, @window_bg_color, 0.55); \
+                ".replica-compare-viewport { \
+                    border-radius: 12px; \
+                 } \
+                 .replica-compare-handle { \
+                    background: mix(@window_fg_color, @window_bg_color, 0.5); \
                     min-width: 2px; \
-                    margin: 0 13px; \
+                    margin: 0 15px; \
                     border-radius: 2px; \
-                    border-left: 1px solid @window_fg_color; \
-                    border-right: 1px solid @window_fg_color; \
+                    box-shadow: 2px 0 4px alpha(#1c1c1e, 0.35); \
                  } \
                  .replica-compare-knob { \
-                    background: mix(@window_fg_color, @window_bg_color, 0.4); \
-                    color: @window_bg_color; \
-                    border-radius: 999px; \
-                    padding: 7px 9px; \
+                    background: @window_fg_color; \
+                    color: mix(@window_fg_color, @window_bg_color, 0.35); \
+                    min-width: 32px; \
+                    min-height: 32px; \
+                    border-radius: 9999px; \
+                    border: 2px solid mix(@window_fg_color, @window_bg_color, 0.5); \
+                    box-shadow: 2px 0 5px alpha(#1c1c1e, 0.4), \
+                                0 1px 3px alpha(#1c1c1e, 0.25); \
+                 } \
+                 .replica-compare-knob label { \
                     font-weight: 700; \
-                    border: 2px solid @window_fg_color; \
-                    box-shadow: 0 0 0 1px @window_bg_color, 0 2px 6px alpha(black, 0.45); \
+                    padding: 0; \
                  } \
                  /* Trash: warm fill. Compare (max 2): accent outline. Pin: muted vs accent when Kept. */ \
                  .replica-trash-selected { background: alpha(@destructive_color, 0.14); } \
@@ -313,10 +353,20 @@ mod imp {
             bar.add_css_class("replica-compare-handle");
             bar.set_hexpand(true);
             bar.set_vexpand(true);
-            let knob = gtk::Label::new(Some("‹ ›"));
+            // Fixed square box → circular with border-radius (Label padding made a pill).
+            let knob = gtk::Box::new(gtk::Orientation::Horizontal, 0);
             knob.add_css_class("replica-compare-knob");
-            knob.set_valign(gtk::Align::Center);
+            knob.set_size_request(32, 32);
             knob.set_halign(gtk::Align::Center);
+            knob.set_valign(gtk::Align::Center);
+            knob.set_hexpand(false);
+            knob.set_vexpand(false);
+            let chevrons = gtk::Label::new(Some("‹ ›"));
+            chevrons.set_halign(gtk::Align::Center);
+            chevrons.set_valign(gtk::Align::Center);
+            chevrons.set_hexpand(true);
+            chevrons.set_vexpand(true);
+            knob.append(&chevrons);
             let handle_inner = gtk::Overlay::new();
             handle_inner.set_hexpand(true);
             handle_inner.set_vexpand(true);
@@ -516,6 +566,10 @@ impl ReplicaWindow {
         let win = self.clone();
         imp.similar_trash_btn
             .connect_clicked(move |_| win.trash_similar_selected());
+
+        let win = self.clone();
+        imp.similar_move_folder_row
+            .connect_activated(move |_| win.pick_move_folder());
 
         let win = self.clone();
         imp.similar_compare_btn
@@ -1174,7 +1228,7 @@ impl ReplicaWindow {
         hint.set_hexpand(true);
 
         let note = gtk::Label::new(Some(
-            "Keep is a radio (best quality by default — choose Keep on another photo to change). Click up to two photos to Compare. Tick for Trash.",
+            "Keep is a radio (best quality by default — choose Keep on another photo to change). Click up to two photos to Compare; double-click to Preview. Tick for Trash.",
         ));
         note.add_css_class("dim-label");
         note.set_wrap(true);
@@ -1201,6 +1255,10 @@ impl ReplicaWindow {
         dscroll.set_hscrollbar_policy(gtk::PolicyType::Never);
         dscroll.set_child(Some(&imp.similar_flow));
 
+        let opts = adw::PreferencesGroup::new();
+        opts.set_title("Instead of Moving to Trash");
+        opts.add(&imp.similar_move_folder_row);
+
         let bar = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         imp.similar_action_summary.set_hexpand(true);
         imp.similar_action_summary.set_halign(gtk::Align::Start);
@@ -1211,6 +1269,7 @@ impl ReplicaWindow {
         detail.append(&note);
         detail.append(&btn_row);
         detail.append(&dscroll);
+        detail.append(&opts);
         detail.append(&bar);
 
         let empty = adw::StatusPage::new();
@@ -1294,21 +1353,41 @@ impl ReplicaWindow {
         imp.compare_overlay.set_child(Some(&imp.compare_area));
         imp.compare_overlay.add_overlay(&imp.compare_handle);
 
-        let labels = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        imp.compare_left_label.add_css_class("caption");
-        imp.compare_left_label.add_css_class("dim-label");
-        imp.compare_left_label.set_halign(gtk::Align::Start);
-        imp.compare_left_label
-            .set_ellipsize(gtk::pango::EllipsizeMode::End);
-        imp.compare_left_label.set_hexpand(true);
-        imp.compare_right_label.add_css_class("caption");
-        imp.compare_right_label.add_css_class("dim-label");
-        imp.compare_right_label.set_halign(gtk::Align::End);
-        imp.compare_right_label
-            .set_ellipsize(gtk::pango::EllipsizeMode::End);
-        imp.compare_right_label.set_hexpand(true);
-        labels.append(&imp.compare_left_label);
-        labels.append(&imp.compare_right_label);
+        // Filename prominent; full path + size under it (tooltip keeps the full path).
+        let labels = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+        let left_id = build_compare_identity(
+            &imp.compare_left_name,
+            &imp.compare_left_path,
+            &imp.compare_left_dims,
+            gtk::Align::Start,
+        );
+        let right_id = build_compare_identity(
+            &imp.compare_right_name,
+            &imp.compare_right_path,
+            &imp.compare_right_dims,
+            gtk::Align::End,
+        );
+        labels.append(&left_id);
+        labels.append(&right_id);
+
+        let win = self.clone();
+        let left_click = gtk::GestureClick::new();
+        left_click.set_button(1);
+        left_click.connect_pressed(move |_, n_press, _, _| {
+            if n_press == 1 {
+                win.preview_compare_side(true);
+            }
+        });
+        left_id.add_controller(left_click);
+        let win = self.clone();
+        let right_click = gtk::GestureClick::new();
+        right_click.set_button(1);
+        right_click.connect_pressed(move |_, n_press, _, _| {
+            if n_press == 1 {
+                win.preview_compare_side(false);
+            }
+        });
+        right_id.add_controller(right_click);
 
         let trash_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         imp.compare_left_trash.set_halign(gtk::Align::Start);
@@ -1319,10 +1398,11 @@ impl ReplicaWindow {
         trash_row.append(&imp.compare_right_trash);
 
         let hint = gtk::Label::new(Some(
-            "Drag to wipe. Use Select for Trash on a side you want to remove. If a side says “Kept — cannot trash”, that photo is protected.",
+            "Drag to wipe. Click a filename to Preview. Use Select for Trash on a side you want to remove. If a side says “Kept — cannot trash”, that photo is protected.",
         ));
         hint.add_css_class("dim-label");
         hint.set_halign(gtk::Align::Start);
+        hint.set_wrap(true);
 
         col.append(&imp.compare_overlay);
         col.append(&labels);
@@ -2693,14 +2773,36 @@ impl ReplicaWindow {
         dialog.present(Some(self));
     }
 
+    fn selected_move_count(&self) -> usize {
+        let session = self.imp().session.borrow();
+        match session.mode {
+            ScanMode::Identical => selected_count(&session.groups),
+            ScanMode::Similar => session
+                .similar_groups
+                .iter()
+                .flat_map(|g| g.members.iter())
+                .filter(|m| m.selected)
+                .count(),
+        }
+    }
+
     fn pick_move_folder(&self) {
-        let n_sel = selected_count(&self.imp().session.borrow().groups);
+        let n_sel = self.selected_move_count();
         if n_sel == 0 {
-            self.toast("Select copies to move first");
+            self.toast(if self.imp().session.borrow().mode == ScanMode::Similar {
+                "Select photos to move first"
+            } else {
+                "Select copies to move first"
+            });
             return;
         }
+        let similar = self.imp().session.borrow().mode == ScanMode::Similar;
         let dialog = gtk::FileDialog::builder()
-            .title("Move Selected Copies to Folder")
+            .title(if similar {
+                "Move Selected Photos to Folder"
+            } else {
+                "Move Selected Copies to Folder"
+            })
             .modal(true)
             .build();
         if let Some(home) = std::env::var_os("HOME") {
@@ -2732,23 +2834,52 @@ impl ReplicaWindow {
     }
 
     fn confirm_move_to_folder(&self, dest: PathBuf) {
-        let n = selected_count(&self.imp().session.borrow().groups);
+        let n = self.selected_move_count();
         if n == 0 {
             return;
         }
-        let dialog = adw::AlertDialog::new(
-            Some(&format!(
+        let session = self.imp().session.borrow();
+        let similar = session.mode == ScanMode::Similar;
+        let root_paths: Vec<_> = session.roots.iter().map(|r| r.path.clone()).collect();
+        drop(session);
+        let title = if similar {
+            format!(
+                "Move {n} Photo{} to This Folder?",
+                if n == 1 { "" } else { "s" }
+            )
+        } else {
+            format!(
                 "Move {n} Cop{} to This Folder?",
                 if n == 1 { "y" } else { "ies" }
-            )),
-            Some(&format!(
-                "Selected copies leave their current locations and are recreated under:\n\n{}\n\n\
-                 Example: /home/…/Backup/a.jar becomes {}/home/…/Backup/a.jar\n\n\
-                 Kept copies stay put. This cannot be undone from Trash.",
-                dest.display(),
+            )
+        };
+        let ext = if similar { "jpg" } else { "jar" };
+        let example = match shared_scan_root(&root_paths) {
+            Some(shared) if dest.starts_with(&shared) => {
+                let sample = recreate_path_under(
+                    &dest,
+                    &shared.join(format!("Screenshots/a.{ext}")),
+                    &root_paths,
+                );
+                format!(
+                    "Under the shared scan folder, paths stay relative — e.g. Screenshots/a.{ext} becomes:\n{}",
+                    sample.display()
+                )
+            }
+            _ => format!(
+                "Outside that tree (e.g. a USB drive), the full path is recreated — e.g. /home/…/a.{ext} becomes:\n{}/home/…/a.{ext}",
                 dest.display()
-            )),
+            ),
+        };
+        let body = format!(
+            "Selected {} leave their current locations and are placed under:\n\n{}\n\n\
+             {example}\n\n\
+             Kept {} stay put. This cannot be undone from Trash.",
+            if similar { "photos" } else { "copies" },
+            dest.display(),
+            if similar { "photos" } else { "copies" },
         );
+        let dialog = adw::AlertDialog::new(Some(&title), Some(&body));
         dialog.add_response("cancel", "Cancel");
         dialog.add_response("move", "Move Files");
         dialog.set_response_appearance("move", adw::ResponseAppearance::Destructive);
@@ -2764,8 +2895,17 @@ impl ReplicaWindow {
     }
 
     fn run_move_to_folder(&self, dest: PathBuf) {
+        if self.imp().session.borrow().mode == ScanMode::Similar {
+            self.run_move_similar_to_folder(dest);
+        } else {
+            self.run_move_identical_to_folder(dest);
+        }
+    }
+
+    fn run_move_identical_to_folder(&self, dest: PathBuf) {
         let imp = self.imp();
         let session = imp.session.borrow();
+        let scan_roots: Vec<_> = session.roots.iter().map(|r| r.path.clone()).collect();
         let mut batches: Vec<(
             Option<replica_core::FileEntry>,
             Vec<replica_core::FileEntry>,
@@ -2800,35 +2940,14 @@ impl ReplicaWindow {
             return;
         }
 
-        let mut moved_paths = std::collections::HashSet::new();
-        let mut journal_actions = Vec::new();
-        let mut moved_count = 0usize;
-        let mut skipped_count = 0usize;
-
-        for (keep, files) in batches {
-            match move_selected_to_folder(keep.as_ref(), &files, &dest) {
-                Ok(outcome) => {
-                    skipped_count += outcome.skipped.len();
-                    for item in outcome.moved {
-                        moved_paths.insert(item.from.clone());
-                        moved_paths.insert(crate::paths::prefer_host_path(&item.from));
-                        journal_actions.push(JournalAction {
-                            kind: ActionKind::Move,
-                            path: item.to.clone(),
-                            original_path: Some(item.from.clone()),
-                            keep_path: keep.as_ref().map(|k| k.path.clone()),
-                            size: item.size,
-                        });
-                        moved_count += 1;
-                    }
-                }
+        let (moved_count, skipped_count, moved_paths, journal_actions) =
+            match execute_move_batches(batches, &dest, &scan_roots) {
+                Ok(result) => result,
                 Err(err) => {
-                    self.toast(&err.to_string());
+                    self.toast(&err);
                     return;
                 }
-            }
-        }
-
+            };
         if moved_count == 0 {
             self.toast(if skipped_count > 0 {
                 "Nothing moved — files may have changed"
@@ -2852,18 +2971,88 @@ impl ReplicaWindow {
         }
         drop(session);
 
-        let mut msg = format!(
-            "Moved {moved_count} file{}",
-            if moved_count == 1 { "" } else { "s" }
-        );
-        if skipped_count > 0 {
-            msg.push_str(&format!(
-                " · skipped {skipped_count} changed file{}",
-                if skipped_count == 1 { "" } else { "s" }
-            ));
-        }
-        self.toast(&msg);
+        self.toast(&move_toast_message(moved_count, skipped_count));
         self.refresh_results();
+    }
+
+    fn run_move_similar_to_folder(&self, dest: PathBuf) {
+        let imp = self.imp();
+        let session = imp.session.borrow();
+        let scan_roots: Vec<_> = session.roots.iter().map(|r| r.path.clone()).collect();
+        // Similar photos are not byte-identical — re-stat only, no content verify.
+        let mut selected: Vec<replica_core::FileEntry> = Vec::new();
+        for group in &session.similar_groups {
+            for member in group.members.iter().filter(|m| m.selected) {
+                let path = trash::resolve_existing_path(&member.image.path)
+                    .unwrap_or_else(|| crate::paths::prefer_host_path(&member.image.path));
+                if let Some(file) = file_entry_from_path(path) {
+                    selected.push(file);
+                }
+            }
+        }
+        drop(session);
+
+        if selected.is_empty() {
+            self.toast("Nothing selected to move");
+            return;
+        }
+
+        let (moved_count, skipped_count, moved_paths, journal_actions) =
+            match execute_move_batches(vec![(None, selected)], &dest, &scan_roots) {
+                Ok(result) => result,
+                Err(err) => {
+                    self.toast(&err);
+                    return;
+                }
+            };
+        if moved_count == 0 {
+            self.toast(if skipped_count > 0 {
+                "Nothing moved — files may have changed"
+            } else {
+                "Nothing moved"
+            });
+            return;
+        }
+
+        let mut session = imp.session.borrow_mut();
+        let removed_names: std::collections::HashSet<_> = moved_paths
+            .iter()
+            .filter_map(|p| p.file_name().map(|n| n.to_os_string()))
+            .collect();
+        for group in &mut session.similar_groups {
+            group.members.retain(|m| {
+                if moved_paths.contains(&m.image.path)
+                    || moved_paths.contains(&crate::paths::prefer_host_path(&m.image.path))
+                {
+                    return false;
+                }
+                if let Some(name) = m.image.path.file_name() {
+                    if removed_names.contains(name) && !m.image.path.exists() {
+                        return false;
+                    }
+                }
+                true
+            });
+            if let Some(first) = group.members.first_mut() {
+                first.selected = false;
+                first.distance = 0;
+                first.percent_alike = 100;
+            }
+            group.reclaimable_bytes = group.members.iter().skip(1).map(|m| m.image.size).sum();
+        }
+        session.similar_groups.retain(|g| g.members.len() > 1);
+        session.similar_images.retain(|h| {
+            !moved_paths.contains(&h.path)
+                && !moved_paths.contains(&crate::paths::prefer_host_path(&h.path))
+        });
+        if let Some(mut j) = session.active_journal.take() {
+            let _ = session.journal.append_actions(&mut j, journal_actions);
+            session.active_journal = Some(j);
+        }
+        drop(session);
+
+        self.toast(&move_toast_message(moved_count, skipped_count));
+        self.refresh_similar_results();
     }
 
     fn run_hard_links(&self) {
@@ -3062,7 +3251,68 @@ impl ReplicaWindow {
         }
         debug_assert!(sel.len() <= 2);
         drop(sel);
-        self.refresh_similar_grid();
+        // In-place chrome update — never rebuild/reload thumbnails on click.
+        self.sync_similar_tiles();
+    }
+
+    fn cancel_pending_compare(&self) {
+        if let Some(id) = self.imp().pending_compare.borrow_mut().take() {
+            id.remove();
+        }
+    }
+
+    /// Update trash/compare badges and CSS on existing tiles (no thumb reloads).
+    fn sync_similar_tiles(&self) {
+        let imp = self.imp();
+        let session = imp.session.borrow();
+        let Some(gidx) = session.selected_group else {
+            return;
+        };
+        let Some(group) = session.similar_groups.get(gidx) else {
+            return;
+        };
+        let compare = imp.compare_selection.borrow().clone();
+        let kept_is_best = group.kept_is_best_quality();
+        let tiles = imp.similar_tiles.borrow();
+        if tiles.len() != group.members.len() {
+            drop(tiles);
+            drop(session);
+            // Structure drifted (Keep reorder etc.) — fall back to a full rebuild.
+            self.refresh_similar_grid();
+            return;
+        }
+        imp.suppress_similar_toggles.set(true);
+        for (mi, (tile, member)) in tiles.iter().zip(group.members.iter()).enumerate() {
+            let is_kept = mi == 0;
+            let compare_slot = compare.iter().position(|&idx| idx == mi);
+            if member.selected {
+                tile.card.add_css_class("replica-trash-selected");
+            } else {
+                tile.card.remove_css_class("replica-trash-selected");
+            }
+            if compare_slot.is_some() {
+                tile.card.add_css_class("replica-compare-pick");
+            } else {
+                tile.card.remove_css_class("replica-compare-pick");
+            }
+            apply_similar_badge(
+                &tile.badge,
+                is_kept,
+                kept_is_best,
+                compare_slot,
+                member.selected,
+                member.percent_alike,
+            );
+            if let Some(check) = &tile.check {
+                if check.is_active() != member.selected {
+                    check.set_active(member.selected);
+                }
+            }
+        }
+        imp.suppress_similar_toggles.set(false);
+        drop(tiles);
+        drop(session);
+        self.update_similar_chrome();
     }
 
     /// Pin acts like a radio: exactly one Kept (member index 0 after move).
@@ -3202,22 +3452,12 @@ impl ReplicaWindow {
         };
         let left = left_member.image.path.clone();
         let right = right_member.image.path.clone();
-        let left_name = left
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "A".into());
-        let right_name = right
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "B".into());
-        let left_meta = format!(
-            "{} · {} × {}",
-            left_name, left_member.image.width, left_member.image.height
-        );
-        let right_meta = format!(
-            "{} · {} × {}",
-            right_name, right_member.image.width, right_member.image.height
-        );
+        let left_w = left_member.image.width;
+        let left_h = left_member.image.height;
+        let left_size = left_member.image.size;
+        let right_w = right_member.image.width;
+        let right_h = right_member.image.height;
+        let right_size = right_member.image.size;
         drop(session);
 
         *imp.compare_pixbuf_kept.borrow_mut() =
@@ -3236,8 +3476,24 @@ impl ReplicaWindow {
             self.toast(&format!("Could not load {which} for compare"));
             return;
         }
-        imp.compare_left_label.set_text(&left_meta);
-        imp.compare_right_label.set_text(&right_meta);
+        set_compare_identity(
+            &imp.compare_left_name,
+            &imp.compare_left_path,
+            &imp.compare_left_dims,
+            &left,
+            left_w,
+            left_h,
+            left_size,
+        );
+        set_compare_identity(
+            &imp.compare_right_name,
+            &imp.compare_right_path,
+            &imp.compare_right_dims,
+            &right,
+            right_w,
+            right_h,
+            right_size,
+        );
         *imp.compare_paths.borrow_mut() = Some((left, right));
         *imp.compare_indexes.borrow_mut() = Some((left_i, right_i));
         imp.compare_frac.set(0.5);
@@ -3245,6 +3501,15 @@ impl ReplicaWindow {
         imp.compare_area.queue_draw();
         self.layout_compare_handle();
         self.sync_compare_trash_checks();
+    }
+
+    fn preview_compare_side(&self, left: bool) {
+        let paths = self.imp().compare_paths.borrow().clone();
+        let Some((l, r)) = paths else {
+            return;
+        };
+        let path = if left { l } else { r };
+        crate::preview::show_preview(self, &path);
     }
 
     fn set_compare_frac_from_x(&self, x: f64) {
@@ -3276,6 +3541,14 @@ impl ReplicaWindow {
         let other = imp.compare_pixbuf_other.borrow().clone();
         let frac = imp.compare_frac.get();
         let split = (f64::from(width) * frac).round();
+        let w = f64::from(width);
+        let h = f64::from(height);
+
+        // Match Adwaita .card radius (12px) so painted pixels don't square off.
+        const CORNER: f64 = 12.0;
+        cr.save().ok();
+        rounded_rect_path(cr, 0.0, 0.0, w, h, CORNER);
+        cr.clip();
 
         // Full “other” under, then kept clipped to the left of the wipe.
         if let Some(pb) = other.as_ref() {
@@ -3283,30 +3556,32 @@ impl ReplicaWindow {
         }
         if let Some(pb) = kept.as_ref() {
             cr.save().ok();
-            cr.rectangle(0.0, 0.0, split, f64::from(height));
+            cr.rectangle(0.0, 0.0, split, h);
             cr.clip();
             paint_pixbuf_cover(cr, pb, width, height);
             cr.restore().ok();
         }
 
-        // Dual-tone wipe edge: dark outline + light core so it reads on any photo.
-        let h = f64::from(height);
+        // Inset edge shadows (same soft cast as the wipe — into the view).
+        paint_cast_shadow_right(cr, 0.0, h);
+        paint_cast_shadow_down(cr, w, 0.0);
+
+        // Wipe: narrow cast to the right, then a single mid-gray divider.
+        paint_cast_shadow_right(cr, split, h);
         cr.set_line_cap(gtk::cairo::LineCap::Butt);
-        cr.set_source_rgba(0.08, 0.08, 0.09, 0.95);
-        cr.set_line_width(5.0);
-        cr.move_to(split, 0.0);
-        cr.line_to(split, h);
-        let _ = cr.stroke();
-        cr.set_source_rgba(0.78, 0.78, 0.80, 0.95);
+        cr.set_source_rgba(0.72, 0.72, 0.74, 0.95);
         cr.set_line_width(2.0);
         cr.move_to(split, 0.0);
         cr.line_to(split, h);
         let _ = cr.stroke();
+        cr.restore().ok();
     }
 
     fn refresh_similar_grid(&self) {
         let imp = self.imp();
+        self.cancel_pending_compare();
         imp.suppress_similar_toggles.set(true);
+        imp.similar_tiles.borrow_mut().clear();
         while let Some(child) = imp.similar_flow.child_at_index(0) {
             imp.similar_flow.remove(&child);
         }
@@ -3397,40 +3672,19 @@ impl ReplicaWindow {
             meta.set_margin_start(8);
             meta.set_margin_end(8);
 
-            let badge = if is_kept {
-                let text = if kept_is_best {
-                    "Kept: best quality"
-                } else {
-                    "Kept: your choice"
-                };
-                let l = gtk::Label::new(Some(text));
-                l.add_css_class("success");
-                l.add_css_class("caption");
-                l
-            } else if let Some(slot) = compare_slot {
-                let label = if member.selected {
-                    format!("Compare {} · Trash", slot + 1)
-                } else {
-                    format!("Compare {}", slot + 1)
-                };
-                let l = gtk::Label::new(Some(&label));
-                l.add_css_class("accent");
-                l.add_css_class("caption");
-                l
-            } else if member.selected {
-                let l = gtk::Label::new(Some("Selected for Trash"));
-                l.add_css_class("error");
-                l.add_css_class("caption");
-                l
-            } else {
-                let l = gtk::Label::new(Some(&format!("{}% alike", member.percent_alike)));
-                l.add_css_class("dim-label");
-                l.add_css_class("caption");
-                l
-            };
+            let badge = gtk::Label::new(None);
+            badge.add_css_class("caption");
             badge.set_halign(gtk::Align::Start);
             badge.set_margin_start(8);
             badge.set_margin_end(8);
+            apply_similar_badge(
+                &badge,
+                is_kept,
+                kept_is_best,
+                compare_slot,
+                member.selected,
+                member.percent_alike,
+            );
 
             let check = gtk::CheckButton::new();
             check.add_css_class("replica-tile-check");
@@ -3455,17 +3709,20 @@ impl ReplicaWindow {
                 overlay.add_overlay(&check);
             }
 
-            // Click image → Compare by member index (max 2); double-click → preview.
+            // Click → Compare (in-place chrome); double-click → Preview.
+            // No grid rebuild — reloading every thumb was ~2s per click.
             let gesture = gtk::GestureClick::new();
             gesture.set_button(1);
             let win = self.clone();
             let preview_path = member.image.path.clone();
             gesture.connect_pressed(move |_, n_press, _, _| {
                 if n_press >= 2 {
+                    win.cancel_pending_compare();
                     crate::preview::show_preview(&win, &preview_path);
                     return;
                 }
                 if n_press == 1 {
+                    win.cancel_pending_compare();
                     win.toggle_compare_selection(mi);
                 }
             });
@@ -3513,6 +3770,13 @@ impl ReplicaWindow {
                 child.set_focusable(false);
                 child.set_sensitive(true);
             }
+            imp.similar_tiles
+                .borrow_mut()
+                .push(imp::SimilarTileWidgets {
+                    card: card.clone(),
+                    badge,
+                    check: if is_kept { None } else { Some(check) },
+                });
         }
         drop(session);
         imp.suppress_similar_toggles.set(false);
@@ -3541,6 +3805,16 @@ impl ReplicaWindow {
             format_bytes(bytes)
         ));
         imp.similar_trash_btn.set_sensitive(count > 0);
+        if count == 0 {
+            imp.similar_move_folder_row
+                .set_subtitle("Select photos to relocate under another folder");
+            imp.similar_move_folder_row.set_sensitive(false);
+        } else {
+            imp.similar_move_folder_row.set_subtitle(&format!(
+                "Recreates each full path under the folder you choose ({count} selected)"
+            ));
+            imp.similar_move_folder_row.set_sensitive(true);
+        }
         let can_compare = imp.compare_selection.borrow().len() == 2;
         imp.similar_compare_btn.set_sensitive(can_compare);
         let compare_n = imp.compare_selection.borrow().len();
@@ -3602,7 +3876,7 @@ impl ReplicaWindow {
             }
         }
         drop(session);
-        self.update_similar_chrome();
+        self.sync_similar_tiles();
     }
 
     /// Tick every non-kept photo in the **current** group only.
@@ -3616,7 +3890,7 @@ impl ReplicaWindow {
                 select_all_but_kept(group);
             }
         }
-        self.refresh_similar_grid();
+        self.sync_similar_tiles();
     }
 
     /// Clear Trash ticks in the **current** group only.
@@ -3632,7 +3906,7 @@ impl ReplicaWindow {
                 }
             }
         }
-        self.refresh_similar_grid();
+        self.sync_similar_tiles();
     }
 
     /// Header-menu action: tick others in every group.
@@ -3643,7 +3917,7 @@ impl ReplicaWindow {
                 select_all_but_kept(group);
             }
         }
-        self.refresh_similar_grid();
+        self.sync_similar_tiles();
     }
 
     /// Header-menu action: clear Trash ticks in every group.
@@ -3656,7 +3930,7 @@ impl ReplicaWindow {
                 }
             }
         }
-        self.refresh_similar_grid();
+        self.sync_similar_tiles();
     }
 
     fn on_similar_threshold_changed(&self, threshold: u32) {
@@ -3834,6 +4108,148 @@ impl ReplicaWindow {
     }
 }
 
+/// Narrow cool-gray cast to the right of `x` (wipe + left viewport edge).
+fn apply_similar_badge(
+    badge: &gtk::Label,
+    is_kept: bool,
+    kept_is_best: bool,
+    compare_slot: Option<usize>,
+    selected: bool,
+    percent_alike: u32,
+) {
+    for class in ["success", "accent", "error", "dim-label"] {
+        badge.remove_css_class(class);
+    }
+    if is_kept {
+        badge.set_text(if kept_is_best {
+            "Kept: best quality"
+        } else {
+            "Kept: your choice"
+        });
+        badge.add_css_class("success");
+    } else if let Some(slot) = compare_slot {
+        badge.set_text(&if selected {
+            format!("Compare {} · Trash", slot + 1)
+        } else {
+            format!("Compare {}", slot + 1)
+        });
+        badge.add_css_class("accent");
+    } else if selected {
+        badge.set_text("Selected for Trash");
+        badge.add_css_class("error");
+    } else {
+        badge.set_text(&format!("{percent_alike}% alike"));
+        badge.add_css_class("dim-label");
+    }
+}
+
+fn paint_cast_shadow_right(cr: &gtk::cairo::Context, x: f64, h: f64) {
+    // ~5px deep, Adwaita-ish charcoal rather than soft black bloom.
+    const STEPS: i32 = 5;
+    for i in 1..=STEPS {
+        let t = f64::from(i) / f64::from(STEPS);
+        let a = 0.28 * (1.0 - t).powi(2);
+        cr.set_source_rgba(0.11, 0.11, 0.12, a);
+        cr.set_line_width(1.25);
+        let xi = x + f64::from(i) - 0.25;
+        cr.move_to(xi, 0.0);
+        cr.line_to(xi, h);
+        let _ = cr.stroke();
+    }
+}
+
+/// Narrow cool-gray cast downward from `y` (top viewport edge).
+fn paint_cast_shadow_down(cr: &gtk::cairo::Context, w: f64, y: f64) {
+    const STEPS: i32 = 5;
+    for i in 1..=STEPS {
+        let t = f64::from(i) / f64::from(STEPS);
+        let a = 0.28 * (1.0 - t).powi(2);
+        cr.set_source_rgba(0.11, 0.11, 0.12, a);
+        cr.set_line_width(1.25);
+        let yi = y + f64::from(i) - 0.25;
+        cr.move_to(0.0, yi);
+        cr.line_to(w, yi);
+        let _ = cr.stroke();
+    }
+}
+
+fn rounded_rect_path(cr: &gtk::cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
+    let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
+    cr.new_sub_path();
+    cr.arc(x + w - r, y + r, r, -std::f64::consts::FRAC_PI_2, 0.0);
+    cr.arc(x + w - r, y + h - r, r, 0.0, std::f64::consts::FRAC_PI_2);
+    cr.arc(
+        x + r,
+        y + h - r,
+        r,
+        std::f64::consts::FRAC_PI_2,
+        std::f64::consts::PI,
+    );
+    cr.arc(
+        x + r,
+        y + r,
+        r,
+        std::f64::consts::PI,
+        3.0 * std::f64::consts::FRAC_PI_2,
+    );
+    cr.close_path();
+}
+
+fn build_compare_identity(
+    name: &gtk::Label,
+    path: &gtk::Label,
+    dims: &gtk::Label,
+    align: gtk::Align,
+) -> gtk::Box {
+    let col = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    col.set_hexpand(true);
+    col.set_halign(align);
+    col.set_tooltip_text(Some("Click to Preview this photo"));
+
+    name.add_css_class("heading");
+    name.set_halign(align);
+    name.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    name.set_selectable(true);
+    name.set_wrap(false);
+
+    path.add_css_class("caption");
+    path.add_css_class("dim-label");
+    path.set_halign(align);
+    path.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    path.set_selectable(true);
+
+    dims.add_css_class("caption");
+    dims.add_css_class("dim-label");
+    dims.set_halign(align);
+
+    col.append(name);
+    col.append(path);
+    col.append(dims);
+    col
+}
+
+fn set_compare_identity(
+    name: &gtk::Label,
+    path_label: &gtk::Label,
+    dims: &gtk::Label,
+    path: &Path,
+    width: u32,
+    height: u32,
+    size: u64,
+) {
+    let host = crate::paths::prefer_host_path(path);
+    let file_name = host
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Photo".into());
+    let full = host.display().to_string();
+    name.set_text(&file_name);
+    name.set_tooltip_text(Some(&full));
+    path_label.set_text(&shorten_path(&host, 64));
+    path_label.set_tooltip_text(Some(&full));
+    dims.set_text(&format!("{width} × {height} · {}", format_bytes(size)));
+}
+
 fn refresh_entry_meta(file: &mut replica_core::FileEntry) {
     if let Ok(meta) = std::fs::metadata(&file.path) {
         use std::os::unix::fs::MetadataExt;
@@ -3845,6 +4261,83 @@ fn refresh_entry_meta(file: &mut replica_core::FileEntry) {
             .saturating_mul(1_000_000_000)
             .saturating_add(meta.mtime_nsec());
     }
+}
+
+fn file_entry_from_path(path: PathBuf) -> Option<replica_core::FileEntry> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(&path).ok()?;
+    Some(replica_core::FileEntry {
+        path,
+        dev: meta.dev(),
+        ino: meta.ino(),
+        size: meta.len(),
+        mtime_ns: meta
+            .mtime()
+            .saturating_mul(1_000_000_000)
+            .saturating_add(meta.mtime_nsec()),
+        btime_ns: None,
+        root: replica_core::RootId(0),
+        root_role: FolderRole::Normal,
+    })
+}
+
+fn move_toast_message(moved_count: usize, skipped_count: usize) -> String {
+    let mut msg = format!(
+        "Moved {moved_count} file{}",
+        if moved_count == 1 { "" } else { "s" }
+    );
+    if skipped_count > 0 {
+        msg.push_str(&format!(
+            " · skipped {skipped_count} changed file{}",
+            if skipped_count == 1 { "" } else { "s" }
+        ));
+    }
+    msg
+}
+
+fn execute_move_batches(
+    batches: Vec<(
+        Option<replica_core::FileEntry>,
+        Vec<replica_core::FileEntry>,
+    )>,
+    dest: &Path,
+    scan_roots: &[PathBuf],
+) -> Result<
+    (
+        usize,
+        usize,
+        std::collections::HashSet<PathBuf>,
+        Vec<JournalAction>,
+    ),
+    String,
+> {
+    let mut moved_paths = std::collections::HashSet::new();
+    let mut journal_actions = Vec::new();
+    let mut moved_count = 0usize;
+    let mut skipped_count = 0usize;
+
+    for (keep, files) in batches {
+        match move_selected_to_folder(keep.as_ref(), &files, dest, scan_roots) {
+            Ok(outcome) => {
+                skipped_count += outcome.skipped.len();
+                for item in outcome.moved {
+                    moved_paths.insert(item.from.clone());
+                    moved_paths.insert(crate::paths::prefer_host_path(&item.from));
+                    journal_actions.push(JournalAction {
+                        kind: ActionKind::Move,
+                        path: item.to.clone(),
+                        original_path: Some(item.from.clone()),
+                        keep_path: keep.as_ref().map(|k| k.path.clone()),
+                        size: item.size,
+                    });
+                    moved_count += 1;
+                }
+            }
+            Err(err) => return Err(err.to_string()),
+        }
+    }
+
+    Ok((moved_count, skipped_count, moved_paths, journal_actions))
 }
 
 fn rewrite_group_paths(groups: &mut [replica_core::DuplicateGroup]) {

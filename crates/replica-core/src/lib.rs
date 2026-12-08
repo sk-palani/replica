@@ -21,8 +21,8 @@ pub mod verify;
 pub mod walk;
 
 pub use actions::{
-    move_selected_to_folder, recreate_path_under, replace_with_hard_links, ActionError,
-    MoveOutcome, MovedFile,
+    move_selected_to_folder, recreate_path_under, replace_with_hard_links, shared_scan_root,
+    ActionError, MoveOutcome, MovedFile,
 };
 pub use bktree::{hamming, percent_alike, BkTree, SimilarityTier};
 pub use cache::{CacheError, HashCache};

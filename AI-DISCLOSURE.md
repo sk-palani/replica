@@ -72,6 +72,14 @@ Extent scale: **Generated** = written mostly by AI · **Assisted** = human-writt
 | 2026-12-08 | M2 | `preview.rs`, `window.rs` | Identical detail: per-row path tooltip; folder button; right-click Preview / Open containing folder / Copy path | Generated | ☐ |
 | 2026-12-08 | M4 | `cache.rs`, `exact.rs`, `scan.rs`, `lib.rs`, Cargo.toml | SQLite hash cache (`hashes.db`) keyed by `(dev,ino,size,mtime_ns)`; head/tail/full lookups; batch flush + 90-day prune; warm-rescan tempfile tests | Generated | ☐ |
 | 2026-12-08 | M7 | `actions.rs`, `journal.rs`, `lib.rs`, `window.rs` | Move to a Folder: recreate absolute path under dest; re-stat/re-verify; rename or copy+remove; Results ActionRow + picker + confirm; journal `Move` | Generated | ☐ |
+| 2026-12-08 | M7 | `crates/replica-gtk/src/window.rs` | Similar Images: Move to a Folder ActionRow (Instead of Trash), picker/confirm, re-stat relocate, journal + results refresh | Generated | ☐ |
+| 2026-12-08 | M5 | `crates/replica-gtk/src/window.rs` | Similar tiles: defer Compare toggle past double-click interval so double-click Preview works | Generated | ☐ |
+| 2026-12-08 | M5 | `crates/replica-gtk/src/window.rs` | Compare page: prominent filename + full path + dims; click identity to Preview | Generated | ☐ |
+| 2026-12-08 | M5 | `crates/replica-gtk/src/window.rs` | Compare wipe: invert white/gray handle colors; fixed square knob for a true circle | Generated | ☐ |
+| 2026-12-08 | M5 | `crates/replica-gtk/src/window.rs` | Compare viewport: rounded corners + left/top shadow; soft shadow on wipe/slider | Generated | ☐ |
+| 2026-12-08 | M5 | `crates/replica-gtk/src/window.rs` | Compare: single-tone wipe; cast shadow right-only; inset top/left viewport shadows match wipe | Generated | ☐ |
+| 2026-12-08 | M5 | `crates/replica-gtk/src/window.rs` | Similar tile click: in-place selection chrome (no thumbnail reload / full grid rebuild) | Generated | ☐ |
+| 2026-12-08 | M7 | `actions.rs`, `lib.rs`, `window.rs` | Move-to-Folder: relative paths when dest is under shared scan root; full absolute recreate for USB/cross-root | Generated | ☐ |
 
 ## Summary for the Flathub PR (fill in before submitting)
 > Approximate share of AI-generated code: __%. Affected areas: __. Everything was reviewed and tested by the maintainer. The manifest and this submission were written by hand.
