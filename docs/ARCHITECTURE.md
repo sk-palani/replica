@@ -37,8 +37,9 @@ replica/
 ├── data/                      # desktop, metainfo, gschema, icons
 ├── crates/
 │   ├── replica-core/          # engine, headless tests
-│   │   └── src/               # config, walk, exact, similar, cache,
-│   │                          # select, actions, device, events
+│   │   └── src/               # config, walk, exact, similar, folders,
+│   │                          # sessions, journal, select, actions, verify,
+│   │                          # events, cache…
 │   ├── replica-cli/           # headless CLI
 │   └── replica-gtk/           # app: pages, widgets, dialogs, ui/*.blp
 ├── docs/                      # SPEC, ARCHITECTURE, screens
@@ -82,7 +83,18 @@ FileEntry { path, dev, ino, size, mtime_ns, btime_ns, root }
 FolderRole { Keep, Normal, CleanUp }
 DuplicateGroup { id, kind, files, reclaimable_bytes }
 GroupMember { file, similarity, image, selected, decision, manual }
+SavedSession { id, name, updated_unix_ms, config: ScanConfig }
 ```
+
+### Persistence
+
+| Store | Path | Purpose |
+|---|---|---|
+| Hash cache | `$XDG_CACHE_HOME/replica/hashes.db` | Warm rescans (M4) |
+| Journal | `$XDG_DATA_HOME/replica/journal/*.jsonl` | Trash / hard-link batches, Undo, Recent Scans |
+| Saved sessions | `$XDG_DATA_HOME/replica/sessions/<id>.json` | Named setups: roots, roles, excludes, options |
+
+`SessionStore` in `replica-core` (no GTK): `list`, `load`, `save`, `delete`. The GTK welcome page lists sessions; Setup calls `save` after a name dialog.
 
 ---
 
@@ -109,13 +121,20 @@ GroupMember { file, similarity, image, selected, decision, manual }
 
 SSD/NVMe: 8–16 parallel readers. HDD: one reader per disk, order by inode. `posix_fadvise(SEQUENTIAL)` then `DONTNEED`.
 
+### Matching folders (post-identical)
+- Input: every `FileEntry` with its BLAKE3 (or size+hash key from the funnel).
+- For each ancestor directory under a scan root, build fingerprint = BLAKE3 over sorted lines `relpath\0hexhash\n` (and a marker for empty dirs).
+- Group directories with identical fingerprints and ≥ 2 members. Drop groups that are nested under another matching-folder group’s reclaim set.
+- Reclaimable bytes = sum of file sizes in the tree × (copies − 1).
+- Module: `folders.rs` in `replica-core` (no GTK).
+
 ### Cache
 `$XDG_CACHE_HOME/replica/hashes.db`. Valid when `(dev, ino, size, mtime_ns)` match. Drop unseen after 90 days. Batch inserts (~500 / txn).
 
 ### Similar images
 - JPEG/PNG/WebP/TIFF/GIF; HEIC optional; RAW via embedded preview if present.
-- Decode cheap (JPEG 1/8, EXIF thumb ≥ 160 px). Orient before hash.
-- dHash default; pHash in Accurate mode. BK-tree on Hamming distance — no all-pairs.
+- Decode cheap: EXIF JPEG thumb ≥ 160 px when present, else full decode then shrink to ≤ 256 px (hash only needs 8×8). Orient before hash. Parallelise with rayon. JPEG 1/8 via turbojpeg later.
+- Dual hash over center 80% crop: DoubleGradient (BK-tree) + Mean; distance = max(dg, mean). Centre crop cuts shared screenshot chrome. pHash in Accurate mode later. No all-pairs.
 - Thresholds: Nearly identical 2 · Very similar 5 (default) · Similar 8 · Loosely similar 12.
 - Cluster around a reference (highest res, then size). `% alike` = `round(100 × (1 − d/64))`.
 - Results slider regroups from cache (&lt; 200 ms target for 100k). Keep ticks; kept stays unticked; only in-threshold photos stay in the group.

@@ -22,6 +22,56 @@ Extent scale: **Generated** = written mostly by AI · **Assisted** = human-writt
 | 2026-12-07 | Design | `docs/HANDOFF.md`, `docs/screens/make_screens.py`, `docs/screens/5-similar-images.svg`, `docs/screens/dark/5-similar-images.svg` | Added a pinned photo sort on the similar-images grid (best quality, largest file, most alike, newest, name). The kept photo stays first while the grid scrolls | Generated | ☐ |
 | 2026-12-07 | Setup | `docs/DEVELOPMENT.md`, `scripts/check-dev-env.sh`, `README.md`, `.gitignore` | Developer setup guide, env check script, README build section, gitignore for Cargo/Meson/Flatpak outputs | Generated | ☐ |
 | 2026-12-07 | Docs | `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/HANDOFF.md` (removed), `AGENTS.md`, `README.md`, `docs/DEVELOPMENT.md` | Renamed handoff into SPEC + ARCHITECTURE; shortened both; updated links | Generated | ☐ |
+| 2026-12-07 | M0 | `Cargo.toml`, `crates/*`, `meson.build`, `data/*`, `.github/workflows/ci.yml`, `README.md`, `docs/DEVELOPMENT.md` | Minimal scaffold: core/cli stubs, Adw window, Meson install wiring, CI | Generated | ☐ |
+| 2026-12-07 | M1 | `crates/replica-core/src/{config,model,events,walk,exact,scan,lib}.rs`, `crates/replica-cli/src/main.rs`, `crates/replica-core/Cargo.toml`, `crates/replica-cli/Cargo.toml` | Identical-files engine: exclude globs, jwalk prune, size→hardlink→xxh3→BLAKE3 funnel, ScanHandle pause/cancel, events; CLI `scan` JSON; tempfile safety tests | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-core/src/{selection,verify,journal,actions}.rs`, `crates/replica-gtk/src/{window,session,trash,util,main}.rs`, Cargo.toml deps | Identical-files UI: welcome/setup/scanning/results, GIO trash + Undo toast, same-disk hard-link confirm, JSONL journal; selection/verify/hard-link core helpers + tests | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-gtk/src/window.rs` | Fix Add Folders: welcome is the navigation root so setup is pushed only when opened | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-core/src/walk.rs`, `crates/replica-gtk/src/window.rs` | Allow Flatpak document-portal paths (`/run/user/<uid>/doc`) so the folder picker scan sees the same files as the CLI; show scan warnings | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-core/src/walk.rs`, `crates/replica-gtk/src/window.rs` | Also scan canonical `/run/flatpak/doc` paths (the sandbox rewrite of the folder picker). Page scrollbar sits on the window edge. Empty scans are not added to Recent Scans | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-gtk/src/{paths,trash,window}.rs`, `scripts/run-app.sh` | Trash: resolve document-portal paths to `$HOME/…`, GIO trash with XDG fallback; `GTK_USE_PORTAL=0` so the folder picker returns real home paths | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-core/src/selection.rs` | “Select all but kept” keeps the cleanest file name (not alphabetical first); Keep-folder still wins | Generated | ☐ |
+| 2026-12-07 | M2 | `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/screens/*`, `crates/replica-core/src/sessions.rs`, `crates/replica-gtk/src/{session,window}.rs` | Saved Sessions: design + SessionStore JSON under XDG data; Welcome Open/Delete; Setup Save Session… | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-gtk/src/window.rs` | Fix Save Session RefCell double-borrow abort; compact welcome hero; hide empty recent rows | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-gtk/src/window.rs` | Move Start Scan into the setup header so toasts cannot cover it; drop Loaded toast | Generated | ☐ |
+| 2026-12-07 | M2 | `scripts/run-app.sh`, `crates/replica-gtk/src/window.rs` | Fix Add Folders in Flatpak SDK: expose gvfsd, local GIO VFS; toast picker errors | Generated | ☐ |
+| 2026-12-07 | M2 | `scripts/run-app.sh`, `crates/replica-gtk/src/window.rs` | Silence GVFS warning (`xdg-run/gvfs` + `org.gtk.vfs.*`); welcome Add Folders opens picker | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-gtk/src/{paths,window}.rs` | Stop collapsing portal “Downloads” picks onto `~/Downloads`; clearer already-added toast | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-gtk/src/{paths,util,window}.rs` | Resolve portal paths via `document-portal.host-path` xattr; results icons + sort dropdown | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-gtk/src/{preview,window}.rs` | Cross-group selection fix + Select/Clear all groups; fast Preview dialog (Space) | Generated | ☐ |
+| 2026-12-07 | M2 | `crates/replica-gtk/src/window.rs` | Preview on double-click / button / Space — not single-click (avoids checkbox fights) | Generated | ☐ |
+| 2026-12-07 | Docs | `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md` | Matching folders (cheap post-identical fingerprint); milestones M6 folders / M7 Flathub | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-core/src/{bktree,image_hash,similar}.rs`, CLI `similar`, Cargo.toml | Similar-images core: dHash, BK-tree, group_similar; `replica similar` JSON | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/{window,session,similar_scan,main}.rs`, Cargo.toml | Similar-images UI: mode + threshold on setup, background hash/cluster, results sidebar + FlowBox grid, live slider regroup, trash + Undo | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-core/src/image_hash.rs`, `docs/ARCHITECTURE.md` | Switch perceptual hash Gradient→DoubleGradient so colour-grade-only pairs land in Very similar; regression test | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-core/src/{image_hash,similar}.rs`, `docs/ARCHITECTURE.md` | Dual hash (DoubleGradient + Mean confirm) and closest-pair clustering so colour grades group under Very similar and are not stolen by weak distractors | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-core/src/image_hash.rs`, `similar_scan.rs`, CLI, ARCHITECTURE | Fast similar decode: EXIF thumb / shrink ≤256px before hash; rayon parallel hashing | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-core/src/image_hash.rs`, ARCHITECTURE | Center 80% crop + max(dg,mean) distance so same-chrome screenshots are not Nearly identical | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/{thumbnails,window,main}.rs` | Similar results: scaled thumb tiles; Compare page with side-by-side wipe slider | Generated | ☐ |
+| 2026-12-07 | M2/M5 | `sessions.rs`, `session.rs`, `window.rs` | Persist and restore scan mode + similarity threshold in Saved Sessions | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/{window,thumbnails}.rs` | Fix blank Compare: side-by-side paned + reliable scaled/GIO image load | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/{window,thumbnails}.rs` | Compare: DrawingArea overlay wipe with in-image drag handle; grid click picks compare partner (accent ring) separate from Trash ticks | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/{window,thumbnails}.rs` | Fix Compare load via gdk Texture (Pixbuf/glycin fails in Flatpak SDK); clearer action buttons + tile ticks; click picks compare + trash | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/window.rs` | Compare wipe handle: dual-tone gray (dark rim + light core) so it stays visible on light photos | Generated | ☐ |
+| 2026-12-07 | M5 | `sessions.rs`, `window.rs` | Always persist similarity threshold in Saved Sessions; New Scan defaults to Identical; session list shows tier | Generated | ☐ |
+| 2026-12-07 | M5 | `similar.rs`, `window.rs` | Similar grid: change Kept via Keep this; Trash vs Compare distinct highlights; never select every copy; keep survives regroup | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/window.rs` | Keep override via pin icon; Compare requires two Ctrl+clicked photos (independent of Trash ticks) | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/window.rs` | Pin on every tile (accent = Kept); Compare hard-capped at 2 via plain click with toast if a third is attempted | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/window.rs` | Compare by member index (not path); kill FlowBox focus rings mistaken for multi-select; pin moves Kept by index like a radio | Generated | ☐ |
+| 2026-12-07 | M5 | `similar.rs`, `window.rs` | Keep as radio below tiles (index-based); Compare page shows Select for Trash on both sides | Generated | ☐ |
+| 2026-12-07 | M5 | `similar.rs`, `window.rs` | Compare Trash ticks use member indexes so left/right checkboxes stay independent | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/window.rs` | Compare: disabled Trash side labeled “Kept — cannot trash” with clearer tooltip | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/window.rs` | Refresh similar grid when leaving Compare so Trash ticks from that page show on the group | Generated | ☐ |
+| 2026-12-07 | M5 | `trash.rs`, `window.rs` | Similar Trash: re-stat, recover files moved up a folder, lenient partial trash, drop stale missing paths from UI | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/window.rs` | Similar: “Select others in group” / “Clear group” for current group; cross-group select/clear moved to header menu | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/window.rs` | After trash empties similar groups: StatusPage (“All cleaned up”) with Home/New Scan; keep Similarity slider usable | Generated | ☐ |
+| 2026-12-07 | M5 | `crates/replica-gtk/src/window.rs` | Cross-group Select/Clear moved from header ⋮ to bottom of similar sidebar | Generated | ☐ |
+| 2026-12-07 | M2/M5 | `crates/replica-gtk/src/window.rs` | Identical results: cross-group Select/Clear under sidebar; group-scoped buttons on detail; empty StatusPage after cleanup | Generated | ☐ |
+| 2026-12-08 | M2/M5 | `crates/replica-gtk/src/window.rs` | Full path tooltip on identical detail rows and similar photo tiles when display text is truncated | Generated | ☐ |
+| 2026-12-08 | M5 | `image_hash.rs`, `lib.rs` | Similar match: per-tier longest-edge scale + aspect gate in `within_radius` (anti false-positive; no re-hash) | Generated | ☐ |
+| 2026-12-08 | M2 | `group_item.rs`, `window.rs`, `util.rs` | Identical results sidebar: virtualised ListView + ListStore; cheap extension icons; in-place subtitle updates | Generated | ☐ |
+| 2026-12-08 | M2 | `preview.rs`, `window.rs` | Identical detail: per-row path tooltip; folder button; right-click Preview / Open containing folder / Copy path | Generated | ☐ |
+| 2026-12-08 | M4 | `cache.rs`, `exact.rs`, `scan.rs`, `lib.rs`, Cargo.toml | SQLite hash cache (`hashes.db`) keyed by `(dev,ino,size,mtime_ns)`; head/tail/full lookups; batch flush + 90-day prune; warm-rescan tempfile tests | Generated | ☐ |
+| 2026-12-08 | M7 | `actions.rs`, `journal.rs`, `lib.rs`, `window.rs` | Move to a Folder: recreate absolute path under dest; re-stat/re-verify; rename or copy+remove; Results ActionRow + picker + confirm; journal `Move` | Generated | ☐ |
 
 ## Summary for the Flathub PR (fill in before submitting)
 > Approximate share of AI-generated code: __%. Affected areas: __. Everything was reviewed and tested by the maintainer. The manifest and this submission were written by hand.
